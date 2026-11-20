@@ -1346,12 +1346,9 @@ export class GeospatialService {
     >(
       Prisma.sql`
       SELECT
-        rssmf.section_id,
-        rssmf.purpose_code,
-        rssmf.map_feature_guid,
-        rssmf.feature_record_guid,
-        rssmf.feature_business_identifier,
-        rssmf.recreation_resource_type,
+        rmf.section_id,
+        rmf.recreation_map_feature_guid,
+        rr.recreation_resource_type,
         rrtc.description AS recreation_resource_type_description,
         rmfg.geometry_type_code,
         public.ST_AsGeoJSON(
@@ -1366,12 +1363,13 @@ export class GeospatialService {
         ON rmf.rmf_skey = rssmf.rmf_skey
       INNER JOIN rst.recreation_map_feature_geom rmfg
         ON rmfg.rmf_skey = rmf.rmf_skey
+      INNER JOIN rst.recreation_resource rr
+        ON rr.rec_resource_id = rmf.rec_resource_id
       LEFT JOIN rst.recreation_resource_type_code rrtc
-        ON rrtc.rec_resource_type_code = rssmf.recreation_resource_type
-      WHERE rssmf.application_guid = ${applicationGuid}::uuid
-      ORDER BY rssmf.rssmf_skey
-    `,
-    );
+        ON rrtc.rec_resource_type_code = rr.recreation_resource_type
+      WHERE rmf.rec_resource_id = ${recResourceId}
+        AND rmf.section_id IN (${Prisma.join(sectionIds)})
+    `);
 
     if (!featureRows.length) {
       return [];
@@ -1840,6 +1838,12 @@ export class GeospatialService {
 
     await this.prisma.$transaction(
       async (tx) => {
+        await tx.recreation_resource.update({
+          where: { rec_resource_id },
+          data: {
+            recreation_resource_type: payload.recreation_type_code || null,
+          },
+        });
         await tx.$executeRawUnsafe(
           "SELECT pg_advisory_xact_lock(hashtext('rst.recreation_map_feature'))",
         );
@@ -1900,17 +1904,28 @@ export class GeospatialService {
         const hasCurrentRows = hasActiveMapFeatureRows.length > 0;
 
         for (const entry of flattenedNewEntries) {
-          await this.resolveCurrentMapFeatureForEntry(
-            tx,
-            rec_resource_id,
-            entry,
-          );
+          if (entry.geometryTypeCode === 'L') {
+            const existingLinear = existingLinearsBySection.get(
+              entry.sectionId,
+            );
+            if (existingLinear) {
+              await this.updateMapFeatureAndGeometry(
+                existingLinear.rmf_skey,
+                existingLinear.amendment_id,
+                payload.submitted_by || null,
+                entry.geometryTypeCode,
+                entry.geometry,
+                entry.sourceMetrics,
+                tx,
+              );
+              continue;
+            }
+          }
 
           const inserted = await this.insertMapFeatureAndGeometry(
             nextSkey(),
             rec_resource_id,
             entry.sectionId,
-            payload.recreation_type_code || null,
             payload.submitted_by || null,
             entry.geometryTypeCode,
             entry.geometry,
@@ -1944,11 +1959,9 @@ export class GeospatialService {
               `No current map feature found for amendment on rec_resource_id ${rec_resource_id}, section_id ${entry.sectionId}.`,
             );
           } else {
-            const inserted = await this.insertMapFeatureAndGeometry(
-              nextSkey(),
-              rec_resource_id,
-              entry.sectionId,
-              payload.recreation_type_code || null,
+            await this.updateMapFeatureAndGeometry(
+              rmf_skey,
+              amendment_id,
               payload.submitted_by || null,
               entry.geometryTypeCode,
               entry.geometry,
@@ -2138,6 +2151,7 @@ export class GeospatialService {
             data: {
               rec_resource_id,
               name: payload.rec_resource_name || null,
+              recreation_resource_type: payload.recreation_type_code || null,
               district_code: payload.recreation_district_code || null,
               rec_status_code: 'PE',
               created_by: payload.submitted_by || null,
@@ -2245,7 +2259,6 @@ export class GeospatialService {
             rmfSkey,
             rec_resource_id,
             entry.sectionId,
-            payload.recreation_type_code || null,
             payload.submitted_by || null,
             entry.geometryTypeCode,
             entry.geometry,
