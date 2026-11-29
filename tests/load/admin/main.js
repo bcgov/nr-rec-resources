@@ -3,7 +3,12 @@ import http from 'k6/http';
 import checkStatus from '../utils/checkStatus.js'; // eslint-disable-line
 
 const parseCsv = (value, fallback) =>
-  value ? value.split(',').map((v) => v.trim()).filter(Boolean) : fallback;
+  value
+    ? value
+        .split(',')
+        .map((v) => v.trim())
+        .filter(Boolean)
+    : fallback;
 
 // Comment out auth guards before running:
 //  - resource-images.controller.ts
@@ -60,7 +65,10 @@ export const options = {
     'admin-document-upload': { executor: 'ramping-vus', stages: uploadStages },
     'admin-suggestions-search': { executor: 'ramping-vus', stages: apiStages },
     'admin-resource-search': { executor: 'ramping-vus', stages: apiStages },
-    'admin-next-rec-resource-id': { executor: 'ramping-vus', stages: apiStages },
+    'admin-next-rec-resource-id': {
+      executor: 'ramping-vus',
+      stages: apiStages,
+    },
     'admin-pending-requests': { executor: 'ramping-vus', stages: apiStages },
     'admin-resource-get': { executor: 'ramping-vus', stages: apiStages },
     'admin-resource-spatial-submissions': {

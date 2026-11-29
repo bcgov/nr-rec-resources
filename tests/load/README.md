@@ -20,6 +20,7 @@ Covered endpoints include:
 - `/v1/recreation-resource/suggestions`
 - `/v1/recreation-resource/alphabetical`
 - `/v1/recreation-resource/summary`
+- `/v1/recreation-resource/geometry`
 - `/v1/recreation-resource/:id/site-operator`
 - `/sitemap.xml`
 
@@ -79,9 +80,9 @@ make load_test_all SERVER_HOST=https://public-dev.example.com ADMIN_SERVER_HOST=
 
 Both test suites use ramping VU (virtual user) stages:
 
-- **Public**: 11 scenarios, each ramps to 50 VUs (global RPS capped at 450)
-- **Admin**: 8 scenarios (read endpoints ramp to 40 VUs, upload endpoints ramp to
-  25 VUs)
+- **Public**: 12 scenarios, each ramps to 50 VUs (global RPS capped at 450)
+- **Admin**: 8 scenarios (read endpoints ramp to 40 VUs, upload endpoints ramp
+  to 25 VUs)
 
 ### Thresholds
 
@@ -102,14 +103,20 @@ Results are saved to `k6_results/` when `SAVE_RESULTS=true`:
 
 ## Optional Environment Variables
 
-These can be passed to `make` (for example, `make load_test_public RESOURCE_IDS=REC1,REC2`):
+These can be passed to `make` (for example,
+`make load_test_public RESOURCE_IDS=REC1,REC2`):
 
 - **Public**
   - `RESOURCE_IDS`: Comma-separated resource IDs used for `:id` endpoints
+  - `GEOMETRY_IDS_SMALL`: Comma-separated resource IDs used for smaller geometry
+    payloads
+  - `GEOMETRY_IDS_MEDIUM`: Comma-separated resource IDs used for medium geometry
+    payloads
   - `SUGGESTION_TERMS`: Comma-separated search terms for suggestions endpoint
   - `ALPHABETICAL_LETTERS`: Comma-separated letter set for alphabetical endpoint
-  - `GEO_POINTS`: Comma-separated `lat,lon` pairs used for location search (format example: `49.28,-123.12`)
+  - `GEO_POINTS`: Comma-separated `lat,lon` pairs used for location search
+    (format example: `49.28,-123.12`)
 - **Admin**
-  - `RESOURCE_IDS`: Comma-separated resource IDs used for resource-specific routes
+  - `RESOURCE_IDS`: Comma-separated resource IDs used for resource-specific
+    routes
   - `SEARCH_TERMS`: Comma-separated terms for search/suggestions scenarios
-
