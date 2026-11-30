@@ -309,7 +309,12 @@ public class TenureExportService {
         int applicationGuidColumnIndex = findColumnIndex(metadata, "APPLICATION_GUID", "TENURE_APP_GUID");
         int recResourceIdColumnIndex = findColumnIndex(metadata, "REC_RESOURCE_ID");
         int fileNameColumnIndex = findColumnIndex(metadata, "FILE_NAME", "IMAGE_FILE_NAME", "ATTACHMENT_FILE_NAME");
-        int contentTypeColumnIndex = findColumnIndex(metadata, "CONTENT_TYPE", "MIME_TYPE");
+        int contentTypeColumnIndex = findColumnIndex(
+          metadata,
+          "CONTENT_TYPE",
+          "MIME_TYPE",
+          "IMAGE_MIME_TYPE_CODE"
+        );
         int mapFeatureIdColumnIndex = findColumnIndex(metadata, "MAP_FEATURE_ID");
         int imageIdColumnIndex = findColumnIndex(metadata,
           "TENURE_APP_IMAGE_ID",
@@ -335,7 +340,7 @@ public class TenureExportService {
           String applicationGuid = sanitizePathSegment(getColumnValue(resultSet, applicationGuidColumnIndex), "");
           String recResourceId = sanitizePathSegment(getColumnValue(resultSet, recResourceIdColumnIndex), "");
           String resourceKey = !forestFileId.isBlank() ? forestFileId : (!recResourceId.isBlank() ? recResourceId : "unknown_resource");
-          String contentType = getColumnValue(resultSet, contentTypeColumnIndex);
+          String rawContentType = getColumnValue(resultSet, contentTypeColumnIndex);
           String stableId = sanitizePathSegment(getColumnValue(resultSet, imageIdColumnIndex), "");
           String defaultFileNameBase = fallbackFilePrefix + "_" + (uploadedRows + 1);
           if (!stableId.isBlank()) {
@@ -365,8 +370,16 @@ public class TenureExportService {
               objectKey = String.format("%s/%s/%s/%s", sanitizedRootPrefix, resourceKey, submissionFolder, fileName);
             }
           }
+          String contentType = resolveImageContentType(rawContentType, fileName);
           try (InputStream stream = blob.getBinaryStream()) {
-            s3UploaderService.uploadStreamToS3(targetBucket, objectKey, stream, contentLength, contentType);
+            s3UploaderService.uploadStreamToS3(
+              targetBucket,
+              objectKey,
+              stream,
+              contentLength,
+              contentType,
+              buildInlineContentDisposition(fileName)
+            );
           } finally {
             blob.free();
           }
@@ -568,6 +581,48 @@ public class TenureExportService {
       case "application/pdf" -> ".pdf";
       default -> "";
     };
+  }
+
+  private String resolveImageContentType(String rawContentType, String fileName) {
+    if (rawContentType != null && !rawContentType.isBlank()) {
+      String normalized = rawContentType.trim().toLowerCase(Locale.ROOT);
+      if (normalized.contains("/")) {
+        return normalized;
+      }
+
+      return switch (normalized) {
+        case "pdf" -> "application/pdf";
+        case "jpg", "jpeg" -> "image/jpeg";
+        case "png" -> "image/png";
+        case "gif" -> "image/gif";
+        case "tif", "tiff" -> "image/tiff";
+        default -> contentTypeFromFileName(fileName);
+      };
+    }
+
+    return contentTypeFromFileName(fileName);
+  }
+
+  private String contentTypeFromFileName(String fileName) {
+    if (fileName == null || fileName.isBlank()) {
+      return "application/octet-stream";
+    }
+
+    String lower = fileName.trim().toLowerCase(Locale.ROOT);
+    if (lower.endsWith(".pdf")) return "application/pdf";
+    if (lower.endsWith(".jpg") || lower.endsWith(".jpeg")) return "image/jpeg";
+    if (lower.endsWith(".png")) return "image/png";
+    if (lower.endsWith(".gif")) return "image/gif";
+    if (lower.endsWith(".tif") || lower.endsWith(".tiff")) return "image/tiff";
+    return "application/octet-stream";
+  }
+
+  private String buildInlineContentDisposition(String fileName) {
+    if (fileName == null || fileName.isBlank()) {
+      return "inline";
+    }
+    String escaped = fileName.replace("\"", "");
+    return "inline; filename=\"" + escaped + "\"";
   }
 
   private void bindExportTypeCodes(PreparedStatement preparedStatement) throws SQLException {

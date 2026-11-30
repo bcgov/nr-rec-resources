@@ -68,6 +68,18 @@ public class S3UploaderService {
 
   @Retryable(maxAttempts = 5, backoff = @Backoff(multiplier = 2, delay = 2000))
   public void uploadStreamToS3(String bucketName, String key, InputStream fileContent, long contentLength, String contentType) {
+    uploadStreamToS3(bucketName, key, fileContent, contentLength, contentType, null);
+  }
+
+  @Retryable(maxAttempts = 5, backoff = @Backoff(multiplier = 2, delay = 2000))
+  public void uploadStreamToS3(
+      String bucketName,
+      String key,
+      InputStream fileContent,
+      long contentLength,
+      String contentType,
+      String contentDisposition
+  ) {
     try {
       var targetBucket = (bucketName == null || bucketName.isBlank()) ? bucket : bucketName;
       var putObjectRequestBuilder = PutObjectRequest.builder()
@@ -76,6 +88,10 @@ public class S3UploaderService {
 
       if (contentType != null && !contentType.isBlank()) {
         putObjectRequestBuilder.contentType(contentType);
+      }
+
+      if (contentDisposition != null && !contentDisposition.isBlank()) {
+        putObjectRequestBuilder.contentDisposition(contentDisposition);
       }
 
       this.s3Client.putObject(
