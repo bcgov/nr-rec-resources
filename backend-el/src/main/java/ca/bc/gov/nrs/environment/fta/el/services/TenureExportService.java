@@ -346,7 +346,7 @@ public class TenureExportService {
           if (!stableId.isBlank()) {
             defaultFileNameBase = defaultFileNameBase + "_" + stableId;
           }
-          String defaultFileName = defaultFileNameBase + extensionFromContentType(contentType);
+          String defaultFileName = defaultFileNameBase + extensionFromContentType(rawContentType);
           String fileName = sanitizeFileName(getColumnValue(resultSet, fileNameColumnIndex), defaultFileName);
 
           if (!stableId.isBlank() && !fileName.contains(".") && !fileName.endsWith("_" + stableId)) {
