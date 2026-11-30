@@ -1061,47 +1061,6 @@ export class GeospatialService {
     }
   }
 
-  private ensureNewGeometriesDifferFromRetired(
-    newEntries: FlatGeometryEntry[],
-    retiredEntries: FlatGeometryEntry[],
-  ): void {
-    const retiredSectionIdsByGeometryHash = new Map<string, Set<string>>();
-
-    for (const retiredEntry of retiredEntries) {
-      const geometryHash = createHash('sha256')
-        .update(JSON.stringify(retiredEntry.geometry))
-        .digest('hex');
-      const retiredSectionId = retiredEntry.sectionId.trim();
-      const sectionIdsForGeometry =
-        retiredSectionIdsByGeometryHash.get(geometryHash) ?? new Set<string>();
-      sectionIdsForGeometry.add(retiredSectionId);
-      retiredSectionIdsByGeometryHash.set(geometryHash, sectionIdsForGeometry);
-    }
-
-    for (const newEntry of newEntries) {
-      const geometryHash = createHash('sha256')
-        .update(JSON.stringify(newEntry.geometry))
-        .digest('hex');
-      const retiredSectionIds =
-        retiredSectionIdsByGeometryHash.get(geometryHash);
-
-      if (!retiredSectionIds || retiredSectionIds.size === 0) {
-        continue;
-      }
-
-      // Allow explicit retire-and-reinsert for the same section_id.
-      if (retiredSectionIds.has(newEntry.sectionId.trim())) {
-        continue;
-      }
-
-      throw new BadRequestException(
-        `New feature section_id "${newEntry.sectionId}" has geometry identical to retired feature section_id(s): ${Array.from(
-          retiredSectionIds,
-        ).join(', ')}.`,
-      );
-    }
-  }
-
   private deriveStatusRequestTypeCode(
     entries: FlatGeometryEntry[],
   ): SpatialSubmissionTypeCode {
@@ -1501,6 +1460,113 @@ export class GeospatialService {
     }
   }
 
+  private async autoApproveRetireOnlySubmission(
+    tx: Prisma.TransactionClient,
+    submission: CreatedSpatialSubmission,
+    approvedBy?: string | null,
+  ): Promise<void> {
+    const approvedAt = new Date();
+    const approvedByUser = approvedBy?.trim() || 'system';
+
+    const submissionRows = tx.$queryRaw
+      ? await tx.$queryRaw<
+          {
+            rssmf_skey: bigint;
+            rec_resource_id: string;
+            section_id: string | null;
+            rmf_skey: number | null;
+            purpose_code: string | null;
+          }[]
+        >(Prisma.sql`
+        SELECT
+          rssmf.rssmf_skey,
+          rssmf.rec_resource_id,
+          rssmf.section_id,
+          rssmf.rmf_skey,
+          rssmf.purpose_code
+        FROM rst.recreation_spatial_submission_map_feature rssmf
+        WHERE rssmf.application_guid = ${submission.application_guid}::uuid
+          AND rssmf.rmf_skey IS NOT NULL
+      `)
+      : [];
+
+    for (const row of submissionRows) {
+      if (!row.rmf_skey) {
+        continue;
+      }
+
+      if (row.section_id === null) {
+        await tx.$executeRaw(Prisma.sql`
+          UPDATE rst.recreation_map_feature
+          SET
+            current_ind = 'N',
+            revision_count = COALESCE(revision_count, 0) + 1,
+            updated_by = ${approvedByUser},
+            updated_at = now()
+          WHERE rec_resource_id = ${row.rec_resource_id}
+            AND current_ind = 'Y'
+            AND section_id IS NULL
+            AND rmf_skey <> ${row.rmf_skey}
+        `);
+      } else {
+        await tx.$executeRaw(Prisma.sql`
+          UPDATE rst.recreation_map_feature
+          SET
+            current_ind = 'N',
+            revision_count = COALESCE(revision_count, 0) + 1,
+            updated_by = ${approvedByUser},
+            updated_at = now()
+          WHERE rec_resource_id = ${row.rec_resource_id}
+            AND section_id = ${row.section_id}
+            AND current_ind = 'Y'
+            AND rmf_skey <> ${row.rmf_skey}
+        `);
+      }
+
+      await tx.$executeRaw(Prisma.sql`
+        UPDATE rst.recreation_map_feature
+        SET
+          current_ind = 'Y',
+          amend_status_code = 'APP',
+          amend_status_date = now(),
+          retirement_date = CASE
+            WHEN ${row.purpose_code} = 'R' AND retirement_date IS NULL
+              THEN ${approvedAt}::date
+            ELSE retirement_date
+          END,
+          updated_by = ${approvedByUser},
+          updated_at = now()
+        WHERE rmf_skey = ${row.rmf_skey}
+      `);
+
+      await tx.$executeRaw(Prisma.sql`
+        UPDATE rst.recreation_spatial_submission_map_feature
+        SET
+          amend_status_code = 'APP',
+          retirement_date = CASE
+            WHEN ${row.purpose_code} = 'R' AND retirement_date IS NULL
+              THEN ${approvedAt}::date
+            ELSE retirement_date
+          END,
+          updated_by = ${approvedByUser},
+          updated_at = now()
+        WHERE rssmf_skey = ${row.rssmf_skey}
+      `);
+    }
+
+    await tx.recreation_spatial_submission.update({
+      where: { application_guid: submission.application_guid },
+      data: {
+        status: 'APP',
+        decision: 'APPROVE',
+        adjudication_ind: true,
+        adjudicated_by: approvedByUser,
+        adjudication_date: approvedAt,
+        updated_by: approvedByUser,
+      },
+    });
+  }
+
   private validateSncscPayloadTypes(payload: Record<string, unknown>): void {
     if (payload['@type'] !== 'StatusRequestResource') {
       throw new BadRequestException(
@@ -1661,10 +1727,6 @@ export class GeospatialService {
           rec_resource_id,
           'amended',
           flattenedAmendedEntries,
-        );
-        this.ensureNewGeometriesDifferFromRetired(
-          flattenedNewEntries,
-          flattenedRetiredEntries,
         );
         this.logger.log(
           `Creating ${newFeatures.length} map feature(s) for rec_resource_id: ${rec_resource_id}`,
@@ -1848,6 +1910,10 @@ export class GeospatialService {
           flattenedRetiredEntries.length,
           hasApprovedBaseline,
         );
+        const isRetireOnlySubmission =
+          flattenedRetiredEntries.length > 0 &&
+          flattenedNewEntries.length === 0 &&
+          flattenedAmendedEntries.length === 0;
 
         if (allSubmissionEntries.length > 0 && purposeCode) {
           const createdSubmission = await this.createSpatialSubmission(tx, {
@@ -1869,7 +1935,18 @@ export class GeospatialService {
               entries: allSubmissionEntries,
             });
 
-            await this.dispatchSncscStatusRequest(tx, createdSubmission);
+            if (isRetireOnlySubmission) {
+              this.logger.log(
+                `Skipping SNCSC status request for retire-only submission_id: ${createdSubmission.submission_id}; auto-approving retirement updates.`,
+              );
+              await this.autoApproveRetireOnlySubmission(
+                tx,
+                createdSubmission,
+                payload.submitted_by || null,
+              );
+            } else {
+              await this.dispatchSncscStatusRequest(tx, createdSubmission);
+            }
           }
         }
       },

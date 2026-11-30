@@ -1295,21 +1295,32 @@ describe('GeospatialService', () => {
       expect(lineStrings).toEqual([{ type: 'LineString', coordinates: [] }]);
     });
 
-    it('allows identical geometry when new and retired entries share the same section id', () => {
-      const geometry = {
-        type: 'LineString',
-        coordinates: [
-          [10, 10],
-          [11, 11],
-        ],
-      };
+    it('allows matching geometry payloads to normalize into entries', () => {
+      const normalized = (service as any).flattenFeatures([
+        {
+          section_id: 'S-1',
+          geometry: {
+            type: 'LineString',
+            coordinates: [
+              [10, 10],
+              [11, 11],
+            ],
+          },
+        },
+        {
+          section_id: 'S-2',
+          geometry: {
+            type: 'LineString',
+            coordinates: [
+              [10, 10],
+              [11, 11],
+            ],
+          },
+        },
+      ]);
 
-      expect(() =>
-        (service as any).ensureNewGeometriesDifferFromRetired(
-          [{ sectionId: 'S-1', geometry, geometryTypeCode: 'L' }],
-          [{ sectionId: 'S-1', geometry, geometryTypeCode: 'L' }],
-        ),
-      ).not.toThrow();
+      expect(normalized).toHaveLength(2);
+      expect(normalized[0]?.geometry).toEqual(normalized[1]?.geometry);
     });
 
     it('throws when polygon resolution finds multiple current rows', async () => {
@@ -1406,7 +1417,53 @@ describe('GeospatialService', () => {
       });
     });
 
-    it('throws BadRequestException when a new geometry is identical to a retired geometry with a different section id', async () => {
+    it('allows identical new and retired geometries even when section ids differ', async () => {
+      prismaMock.$queryRaw.mockResolvedValueOnce([{ rmf_skey: 77 }]);
+      prismaMock.recreation_spatial_submission.findFirst.mockResolvedValueOnce({
+        application_guid: 'baseline-guid',
+      });
+
+      vi.spyOn(service as any, 'getNextRmfSkey').mockResolvedValue(10);
+      vi.spyOn(
+        service as any,
+        'getNextSubmissionAmendmentId',
+      ).mockResolvedValue(2);
+      vi.spyOn(
+        service as any,
+        'resolveCurrentMapFeatureForEntry',
+      ).mockResolvedValue({
+        rmf_skey: 77,
+        amendment_id: 1,
+      });
+      vi.spyOn(service as any, 'insertMapFeatureAndGeometry')
+        .mockResolvedValueOnce({
+          rmfSkey: 11,
+          amendmentId: 2,
+          mapFeatureGuid: 'map-guid-new',
+          featureRecordGuid: 'feature-guid-new',
+        })
+        .mockResolvedValueOnce({
+          rmfSkey: 12,
+          amendmentId: 2,
+          mapFeatureGuid: 'map-guid-retire',
+          featureRecordGuid: 'feature-guid-retire',
+        });
+      vi.spyOn(service as any, 'createSpatialSubmission').mockResolvedValue({
+        application_guid: 'app-guid-1',
+        submission_id: '7654321',
+        tenure_id: 'REC123',
+        org_unit_code: 'DND',
+        status_request_type_code: 'RL',
+        purpose_code: 'A',
+      });
+      vi.spyOn(
+        service as any,
+        'persistSpatialSubmissionMapFeatures',
+      ).mockResolvedValue(undefined);
+      const dispatchSpy = vi
+        .spyOn(service as any, 'dispatchSncscStatusRequest')
+        .mockResolvedValue(undefined);
+
       await expect(
         service.updateMapFeaturesFromValidatedFile('REC123', {
           newFeatures: [
@@ -1438,7 +1495,78 @@ describe('GeospatialService', () => {
             },
           ],
         } as any),
-      ).rejects.toThrow(BadRequestException);
+      ).resolves.toBeUndefined();
+
+      expect(dispatchSpy).toHaveBeenCalledTimes(1);
+    });
+
+    it('auto-approves retire-only submissions and skips SNCSC dispatch', async () => {
+      prismaMock.$queryRaw.mockResolvedValueOnce([{ rmf_skey: 101 }]);
+      prismaMock.recreation_spatial_submission.findFirst.mockResolvedValueOnce({
+        application_guid: 'baseline-guid',
+      });
+
+      vi.spyOn(service as any, 'getNextRmfSkey').mockResolvedValue(20);
+      vi.spyOn(
+        service as any,
+        'getNextSubmissionAmendmentId',
+      ).mockResolvedValue(4);
+      vi.spyOn(
+        service as any,
+        'resolveCurrentMapFeatureForEntry',
+      ).mockResolvedValue({
+        rmf_skey: 101,
+        amendment_id: 2,
+      });
+      vi.spyOn(service as any, 'insertMapFeatureAndGeometry').mockResolvedValue(
+        {
+          rmfSkey: 21,
+          amendmentId: 4,
+          mapFeatureGuid: 'map-guid-retire-only',
+          featureRecordGuid: 'feature-guid-retire-only',
+        },
+      );
+      vi.spyOn(service as any, 'createSpatialSubmission').mockResolvedValue({
+        application_guid: 'app-guid-2',
+        submission_id: '9876543',
+        tenure_id: 'REC123',
+        org_unit_code: 'DND',
+        status_request_type_code: 'RL',
+        purpose_code: 'A',
+      });
+      vi.spyOn(
+        service as any,
+        'persistSpatialSubmissionMapFeatures',
+      ).mockResolvedValue(undefined);
+      const autoApproveSpy = vi
+        .spyOn(service as any, 'autoApproveRetireOnlySubmission')
+        .mockResolvedValue(undefined);
+      const dispatchSpy = vi
+        .spyOn(service as any, 'dispatchSncscStatusRequest')
+        .mockResolvedValue(undefined);
+
+      await expect(
+        service.updateMapFeaturesFromValidatedFile('REC123', {
+          newFeatures: [],
+          amendedFeatures: [],
+          retiredFeatures: [
+            {
+              section_id: 'R-1',
+              geometry: {
+                type: 'LineString',
+                coordinates: [
+                  [1, 1],
+                  [2, 2],
+                ],
+              },
+            },
+          ],
+          submitted_by: 'idir\\tester',
+        } as any),
+      ).resolves.toBeUndefined();
+
+      expect(autoApproveSpy).toHaveBeenCalledTimes(1);
+      expect(dispatchSpy).not.toHaveBeenCalled();
     });
   });
 
