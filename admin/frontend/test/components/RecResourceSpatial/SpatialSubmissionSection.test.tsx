@@ -42,7 +42,7 @@ const {
     latitude: null,
     longitude: null,
   })),
-  mockUpdateMapFeatures: vi.fn(async () => ({
+  mockUpdateMapFeatures: vi.fn(async (_payload: any) => ({
     rec_resource_id: 'REC123',
     spatial_feature_geometry: ['{"type":"Polygon","coordinates":[]}'],
     site_point_geometry: undefined,
@@ -1049,7 +1049,7 @@ describe('SpatialSubmissionSection', () => {
       expect(mockUpdateMapFeatures).toHaveBeenCalledTimes(1);
     });
 
-    const updatePayload = mockUpdateMapFeatures.mock.calls[0]?.[0];
+    const updatePayload = mockUpdateMapFeatures.mock.calls[0]![0]!;
     expect(updatePayload.newFeatures).toHaveLength(1);
     expect(updatePayload.retiredFeatures).toHaveLength(2);
 
