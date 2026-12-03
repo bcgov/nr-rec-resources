@@ -3,6 +3,7 @@ import type {
   AdminSearchResponseDto,
   RecreationResourcesApi,
   ResponseError,
+  SearchRecreationResourcesEstablishedEnum,
   SearchRecreationResourcesRequest,
   SearchRecreationResourcesSortEnum,
 } from '@/services/recreation-resource-admin';
@@ -11,6 +12,11 @@ import { RECREATION_RESOURCE_QUERY_KEYS } from '@/services/hooks/recreation-reso
 
 const ADMIN_SEARCH_QUERY_STALE_TIME_MS = 30 * 1000;
 
+const WEBSITE_VISIBILITY_TO_BOOLEAN: Record<string, boolean> = {
+  visible: true,
+  hidden: false,
+};
+
 type AdminSearchRequest = Omit<SearchRecreationResourcesRequest, 'pageSize'> & {
   pageSize?: number;
 };
@@ -18,6 +24,10 @@ type AdminSearchRequest = Omit<SearchRecreationResourcesRequest, 'pageSize'> & {
 export function buildAdminSearchRequest(
   search: AdminSearchRouteState,
 ): AdminSearchRequest {
+  const mappedWebsiteVisibility = search.visibleOnWebsite
+    ? WEBSITE_VISIBILITY_TO_BOOLEAN[search.visibleOnWebsite]
+    : undefined;
+
   return {
     q: search.q || undefined,
     sort: search.sort as SearchRecreationResourcesSortEnum,
@@ -30,9 +40,15 @@ export function buildAdminSearchRequest(
     closestCommunity: search.closestCommunity.length
       ? search.closestCommunity
       : undefined,
+    displayOnPublicSite:
+      mappedWebsiteVisibility !== undefined
+        ? [mappedWebsiteVisibility]
+        : undefined,
     establishmentDateFrom: search.establishment_date_from,
     establishmentDateTo: search.establishment_date_to,
-    established: search.established,
+    established: search.established as
+      | SearchRecreationResourcesEstablishedEnum
+      | undefined,
     publicAccessStatus: search.publicAccessStatus.length
       ? search.publicAccessStatus
       : undefined,
