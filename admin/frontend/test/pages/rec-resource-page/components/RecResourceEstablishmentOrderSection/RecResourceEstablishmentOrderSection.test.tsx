@@ -315,6 +315,26 @@ describe('RecResourceEstablishmentOrderSection', () => {
         screen.getByText('Upload establishment order'),
       ).toBeInTheDocument();
     });
+
+    it('allows uploads for archived resources when user is super admin', async () => {
+      const user = userEvent.setup();
+      vi.mocked(useAuthorizations).mockReturnValue({
+        canView: true,
+        canEdit: true,
+        isSuperAdmin: true,
+      } as any);
+
+      render(
+        <RecResourceEstablishmentOrderSection recResourceId="123" isArchived />,
+      );
+
+      const uploadTile = screen.getByTestId('upload-tile');
+      expect(uploadTile).not.toHaveClass('disabled');
+
+      await user.click(uploadTile);
+      const fileInput = document.querySelector('input[type="file"]');
+      expect(fileInput).toBeInTheDocument();
+    });
   });
 
   describe('delete functionality', () => {

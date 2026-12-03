@@ -62,6 +62,51 @@ describe('FileUploadTile', () => {
     expect(tile).not.toHaveClass('active');
   });
 
+  it('ignores non-file drag events', () => {
+    const onFileDrop = vi.fn();
+    renderTile({ onFileDrop });
+    const tile = screen.getByTestId('upload-tile');
+
+    fireEvent.dragEnter(tile, {
+      dataTransfer: { files: [], types: ['text/plain'] },
+    });
+    fireEvent.dragOver(tile, {
+      dataTransfer: { files: [], types: ['text/plain'] },
+    });
+    fireEvent.drop(tile, {
+      dataTransfer: {
+        files: [new File(['hello'], 'test.png', { type: 'image/png' })],
+        types: ['text/plain'],
+      },
+    });
+
+    expect(tile).not.toHaveClass('active');
+    expect(onFileDrop).not.toHaveBeenCalled();
+  });
+
+  it('does not activate drag state when drag-and-drop is unavailable', () => {
+    renderTile();
+    const tile = screen.getByTestId('upload-tile');
+
+    fireEvent.dragEnter(tile, {
+      dataTransfer: { files: [], types: ['Files'] },
+    });
+
+    expect(tile).not.toHaveClass('active');
+  });
+
+  it('does not call onFileDrop when no file is dropped', () => {
+    const onFileDrop = vi.fn();
+    renderTile({ onFileDrop });
+    const tile = screen.getByTestId('upload-tile');
+
+    fireEvent.drop(tile, {
+      dataTransfer: { files: [], types: ['Files'] },
+    });
+
+    expect(onFileDrop).not.toHaveBeenCalled();
+  });
+
   it('does not call onFileDrop when disabled', () => {
     const onFileDrop = vi.fn();
     const file = new File(['hello'], 'test.png', { type: 'image/png' });
