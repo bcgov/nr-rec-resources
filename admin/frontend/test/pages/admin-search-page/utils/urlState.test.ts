@@ -201,6 +201,26 @@ describe('admin search urlState helpers', () => {
     });
   });
 
+  it('serializes visibleOnWebsite when selected', () => {
+    expect(
+      serializeAdminSearchRouteState({
+        ...DEFAULT_ADMIN_SEARCH_STATE,
+        visibleOnWebsite: 'visible',
+      }),
+    ).toEqual({
+      visibleOnWebsite: 'visible',
+    });
+  });
+
+  it('omits visibleOnWebsite from serialized state when not selected', () => {
+    expect(
+      serializeAdminSearchRouteState({
+        ...DEFAULT_ADMIN_SEARCH_STATE,
+        visibleOnWebsite: undefined,
+      }),
+    ).toEqual({});
+  });
+
   it('sets publicAccessStatus filter and resets page', () => {
     expect(
       setAdminSearchPublicAccessStatusFilter(baseState, [

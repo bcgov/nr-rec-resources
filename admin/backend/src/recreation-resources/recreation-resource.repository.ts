@@ -276,6 +276,24 @@ export class RecreationResourceRepository {
     );
   }
 
+  private parseBooleanFlags(values?: string[]): boolean[] {
+    return (
+      values
+        ?.flatMap((value) => {
+          if (value === 'true') {
+            return [true];
+          }
+          if (value === 'false') {
+            return [false];
+          }
+          return [];
+        })
+        // Deduplicate so "both" doesn't inflate the IN list.
+        .filter((value, index, entries) => entries.indexOf(value) === index) ??
+      []
+    );
+  }
+
   private buildSearchTextWhere(
     searchTerm?: string,
   ): Prisma.recreation_resourceWhereInput | null {
@@ -413,6 +431,11 @@ export class RecreationResourceRepository {
     query: AdminSearchQueryDto,
     includeArchived = false,
   ): Prisma.recreation_resourceWhereInput {
+    const websiteVisibilityFlags = this.parseBooleanFlags(
+      query.display_on_public_site,
+    );
+    const shouldFilterByWebsiteVisibility = websiteVisibilityFlags.length === 1;
+
     const and = [
       this.buildSearchTextWhere(query.q),
       query.type?.length
@@ -449,6 +472,11 @@ export class RecreationResourceRepository {
       this.buildStatusWhere(query.status),
       this.buildEstablishmentDateWhere(query),
       this.buildEstablishedWhere(query.established),
+      shouldFilterByWebsiteVisibility
+        ? {
+            display_on_public_site: websiteVisibilityFlags[0],
+          }
+        : null,
       // If an explicit rec_status filter is provided, apply it directly.
       // Otherwise, exclude archived resources unless super-admin explicitly includes them.
       query.rec_status?.length

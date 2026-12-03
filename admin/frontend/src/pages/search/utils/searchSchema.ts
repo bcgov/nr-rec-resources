@@ -123,6 +123,9 @@ export function validateAdminSearch(
     access: getSearchFilterTokenList(search.access),
     established: getOptionalToken(search.established),
     closestCommunity: getSearchFilterTokenList(search.closestCommunity),
+    visibleOnWebsite: getOptionalToken(
+      search.visibleOnWebsite ?? search.websiteVisibility,
+    ),
     publicAccessStatus: getSearchFilterTokenList(search.publicAccessStatus),
     recStatus: getSearchFilterTokenList(search.recStatus),
   });
@@ -149,6 +152,7 @@ export function resolveAdminSearchRouteState(
     activities: searchFilterTokenList(search.activities),
     access: searchFilterTokenList(search.access),
     closestCommunity: searchFilterTokenList(search.closestCommunity),
+    visibleOnWebsite: search.visibleOnWebsite,
     publicAccessStatus: searchFilterTokenList(search.publicAccessStatus),
     recStatus: searchFilterTokenList(search.recStatus),
   };
