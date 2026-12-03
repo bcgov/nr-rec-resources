@@ -6,6 +6,39 @@ import {
 import { OPEN_STATUS } from '../recreation-resource.constants';
 import { RecreationResourceGetPayload } from '../recreation-resource.types';
 
+type RecreationResourceType = {
+  description: string;
+  rec_resource_type_code: string | null;
+};
+
+export function resolveRecreationResourceType(
+  resource: Pick<
+    RecreationResourceGetPayload,
+    'recreation_map_feature' | 'recreation_resource_type_view_admin'
+  >,
+): RecreationResourceType | null {
+  const activeMapFeatureType = resource.recreation_map_feature
+    ?.map((feature) => feature.recreation_resource_type_code)
+    .find(
+      (type): type is { description: string; rec_resource_type_code: string } =>
+        Boolean(type?.description && type?.rec_resource_type_code),
+    );
+
+  if (activeMapFeatureType) {
+    return activeMapFeatureType;
+  }
+
+  const typeFromView = resource.recreation_resource_type_view_admin?.[0];
+  if (!typeFromView?.description) {
+    return null;
+  }
+
+  return {
+    description: typeFromView.description,
+    rec_resource_type_code: typeFromView.rec_resource_type_code ?? null,
+  };
+}
+
 /**
  * Formats recreation resource detail results to match the RecreationResourceDetailDto.
  */
@@ -22,6 +55,7 @@ export function formatRecreationResourceDetailResults(
   naturalresource: RecreationNaturalResourceDto | null = null,
   licensee: string | null = null,
 ): RecreationResourceDetailDto {
+  const resourceType = resolveRecreationResourceType(result);
   const spatialFeatures = recreationResourceSpatialFeatureGeometryResult?.[0];
   const recreationDistrict = recreation_district_code
     ? {
@@ -52,11 +86,8 @@ export function formatRecreationResourceDetailResults(
     driving_directions:
       result.recreation_driving_direction?.description ?? undefined,
     maintenance_standard: maintenanceStandard,
-    rec_resource_type:
-      result?.recreation_resource_type_view_admin?.[0]?.description ?? '',
-    rec_resource_type_code:
-      result?.recreation_resource_type_view_admin?.[0]
-        ?.rec_resource_type_code ?? null,
+    rec_resource_type: resourceType?.description ?? '',
+    rec_resource_type_code: resourceType?.rec_resource_type_code ?? null,
     display_on_public_site: result.display_on_public_site ?? undefined,
     access_codes: (() => {
       // Use a Map for O(1) lookups of access codes
