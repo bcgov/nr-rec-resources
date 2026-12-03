@@ -110,6 +110,7 @@ describe('ExportService', () => {
           ESTIMATED_REPAIR_COST: '999',
           ACTUAL_REPAIR_COST: '850',
           ACTUAL_VALUE: '1200',
+          DEFAULT_VALUE: '1100',
           STATUS: 'Open',
         },
       ]);
@@ -139,6 +140,7 @@ describe('ExportService', () => {
           ESTIMATED_REPAIR_COST: '999',
           ACTUAL_REPAIR_COST: '850',
           ACTUAL_VALUE: '1200',
+          DEFAULT_VALUE: '1100',
         },
       ]);
 
@@ -153,6 +155,7 @@ describe('ExportService', () => {
         'ESTIMATED_REPAIR_COST',
         'ACTUAL_REPAIR_COST',
         'ACTUAL_VALUE',
+        'DEFAULT_VALUE',
       ]);
     });
   });
