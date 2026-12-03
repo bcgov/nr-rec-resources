@@ -1,5 +1,5 @@
 with map_feature as (
-    select distinct on (rmf.forest_file_id, rmf.section_id)
+    select
         rmf.rmf_skey,
         rmf.forest_file_id as rec_resource_id,
         rmf.section_id,
@@ -19,23 +19,7 @@ with map_feature as (
     where rmf.forest_file_id in (
         select rec_resource_id from rst.recreation_resource
     )
-    and rmf.current_ind = 'Y'
     order by rmf.forest_file_id, rmf.section_id, rmf.amend_status_date desc
-), updated as (
-    update rst.recreation_map_feature existing
-    set
-        amendment_id = mf.amendment_id,
-        amend_status_code = mf.amend_status_code,
-        recreation_resource_type = mf.recreation_resource_type,
-        current_ind = mf.current_ind,
-        amend_status_date = mf.amend_status_date,
-        retirement_date = mf.retirement_date,
-        revision_count = mf.revision_count,
-        updated_by = mf.updated_by,
-        updated_at = mf.updated_at
-    from map_feature mf
-    where existing.rec_resource_id = mf.rec_resource_id
-      and existing.section_id is not distinct from mf.section_id
 )
 insert into rst.recreation_map_feature (
     rmf_skey, rec_resource_id, section_id, amendment_id, amend_status_code,
@@ -44,12 +28,6 @@ insert into rst.recreation_map_feature (
 )
 select *
 from map_feature mf
-where not exists (
-    select 1
-    from rst.recreation_map_feature existing
-    where existing.rec_resource_id = mf.rec_resource_id
-      and existing.section_id is not distinct from mf.section_id
-)
 on conflict (rmf_skey)
 do update
 set
