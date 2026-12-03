@@ -6,6 +6,7 @@ import type {
   AssetCode,
 } from '@/pages/rec-resource-page/components/RecResourceAssetsSection/types';
 import {
+  useCreateAssetRepair,
   useDeleteAsset,
   useGetAssetCodes,
   useGetAssetsByRecResourceId,
@@ -35,7 +36,15 @@ vi.mock('@tanstack/react-router', async (importOriginal) => {
   };
 });
 
+vi.mock('@/hooks/useUnsavedChangesGuard', () => ({
+  useUnsavedChangesGuard: () => ({
+    allowNavigation: vi.fn(),
+    unsavedChangesModal: null,
+  }),
+}));
+
 vi.mock('@/services/hooks/recreation-resource-admin', () => ({
+  useCreateAssetRepair: vi.fn(),
   useDeleteAsset: vi.fn(),
   useGetAssetCodes: vi.fn(),
   useGetAssetsByRecResourceId: vi.fn(),
@@ -268,6 +277,9 @@ describe('RecResourceAssetsEditPage', () => {
     } as any);
     vi.mocked(useUpdateAsset).mockReturnValue({
       mutateAsync: mockUpdateAsset,
+    } as any);
+    vi.mocked(useCreateAssetRepair).mockReturnValue({
+      mutateAsync: vi.fn(),
     } as any);
     vi.mocked(useUpdateAssetRepair).mockReturnValue({
       mutateAsync: mockUpdateRepair,

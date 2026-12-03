@@ -11,6 +11,7 @@ import { faPlus } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { CustomButton } from '@/components';
 import {
+  useCreateAssetRepair,
   useDeleteAsset,
   useGetAssetCodes,
   useGetAssetsByRecResourceId,
@@ -22,6 +23,7 @@ import {
 } from '@/services/hooks/recreation-resource-admin';
 import type { UpdateRecreationAssetRepairDto } from '@/services/recreation-resource-admin';
 import { ROUTE_PATHS } from '@/constants/routes';
+import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard';
 import { addErrorNotification } from '@/store/notificationStore';
 import { toDateInputValue } from '@/utils/assetForm';
 import { InspectionDatesEdit } from './components/RecResourceAssetsSection/InspectionDatesEdit';
@@ -43,6 +45,12 @@ import {
   deleteAssetWithLinkedChildren,
   getCoordinateValidationError,
 } from './components/RecResourceAssetsSection/assetEditShared';
+import {
+  buildRepairMutationDto,
+  hasRepairFormStationErrors,
+  isRepairFormEmpty,
+  type RepairFormState,
+} from './components/RecResourceAssetsSection/repairShared';
 import assetType from '@shared/assets/icons/asset-type-outline.svg';
 import campingType from '@shared/assets/icons/camping-type.svg';
 import type {
@@ -69,6 +77,7 @@ export function RecResourceAssetsEditPage() {
   const { data: resource } = useGetRecreationResourceById(recResourceId);
   const { mutateAsync: updateAsset } = useUpdateAsset();
   const { mutateAsync: updateRepair } = useUpdateAssetRepair();
+  const { mutateAsync: createRepair } = useCreateAssetRepair();
   const { mutateAsync: updateResource } = useUpdateRecreationResource();
   const { mutateAsync: deleteAssetMutation } = useDeleteAsset();
 
@@ -77,6 +86,10 @@ export function RecResourceAssetsEditPage() {
   >(new Map());
   const [pendingRepairChanges, setPendingRepairChanges] = useState<
     Map<number, Partial<UpdateRecreationAssetRepairDto>>
+  >(new Map());
+  // Unsaved "Add repair" forms keyed by asset id, created on the main Save
+  const [pendingNewRepairs, setPendingNewRepairs] = useState<
+    Map<number, RepairFormState>
   >(new Map());
   const [isSaving, setIsSaving] = useState(false);
   const [saveAttemptCount, setSaveAttemptCount] = useState(0);
@@ -104,6 +117,15 @@ export function RecResourceAssetsEditPage() {
   const campsiteGroups = groupAssetsByCampsite(assets ?? []);
   const hasCampsites = campsiteGroups.length > 0;
 
+  const hasUnsavedChanges =
+    pendingChanges.size > 0 ||
+    pendingRepairChanges.size > 0 ||
+    Array.from(pendingNewRepairs.values()).some(
+      (form) => !isRepairFormEmpty(form),
+    );
+  const { allowNavigation, unsavedChangesModal } =
+    useUnsavedChangesGuard(hasUnsavedChanges);
+
   function handleEditChange(assetId: number, values: AssetEditFormValues) {
     setPendingChanges((prev) => new Map(prev).set(assetId, values));
   }
@@ -119,7 +141,24 @@ export function RecResourceAssetsEditPage() {
     });
   }
 
+  function handleNewRepairChange(
+    assetId: number,
+    form: RepairFormState | null,
+  ) {
+    setPendingNewRepairs((prev) => {
+      const updated = new Map(prev);
+      if (form) {
+        updated.set(assetId, form);
+      } else {
+        updated.delete(assetId);
+      }
+      return updated;
+    });
+  }
+
+  // used by save, cancel and delete-last-asset, none of which should warn
   function navigateToView() {
+    allowNavigation();
     setSaveAttemptCount(0);
     void navigate({
       to: ROUTE_PATHS.REC_RESOURCE_ASSETS,
@@ -155,7 +194,16 @@ export function RecResourceAssetsEditPage() {
 
     setSaveAttemptCount((count) => count + 1);
 
-    if (pendingChanges.size === 0 && pendingRepairChanges.size === 0) {
+    // an opened but untouched add-repair form isn't a change
+    const newRepairs = Array.from(pendingNewRepairs.entries()).filter(
+      ([, form]) => !isRepairFormEmpty(form),
+    );
+
+    if (
+      pendingChanges.size === 0 &&
+      pendingRepairChanges.size === 0 &&
+      newRepairs.length === 0
+    ) {
       if (hasImmediateChanges) {
         setHasImmediateChanges(false);
         navigateToView();
@@ -173,6 +221,15 @@ export function RecResourceAssetsEditPage() {
       }
     }
 
+    // errors show inline on the add-repair form
+    if (
+      newRepairs.some(
+        ([, form]) => !form.repairCode || hasRepairFormStationErrors(form),
+      )
+    ) {
+      return;
+    }
+
     setIsSaving(true);
     try {
       await Promise.all([
@@ -185,6 +242,13 @@ export function RecResourceAssetsEditPage() {
         ),
         ...Array.from(pendingRepairChanges.entries()).map(([repairId, dto]) =>
           updateRepair({ repairId, recResourceId, dto }),
+        ),
+        ...newRepairs.map(([assetId, form]) =>
+          createRepair({
+            assetId,
+            recResourceId,
+            dto: buildRepairMutationDto(form),
+          }),
         ),
       ]);
       setHasImmediateChanges(false);
@@ -212,6 +276,7 @@ export function RecResourceAssetsEditPage() {
       setPendingRepairChanges((prev) => {
         return buildPendingAssetRepairChanges(prev, assets, assetId);
       });
+      handleNewRepairChange(assetId, null);
       setHasImmediateChanges(true);
 
       const deletedAsset = assets?.find((a) => a.asset_id === assetId);
@@ -233,6 +298,7 @@ export function RecResourceAssetsEditPage() {
 
   return (
     <Stack direction="vertical" className="pb-4" gap={3}>
+      {unsavedChangesModal}
       <div className="d-flex justify-content-between align-items-center gap-3">
         <h2 className="mb-0">Assets</h2>
         <div className="d-flex align-items-center gap-2">
@@ -380,6 +446,7 @@ export function RecResourceAssetsEditPage() {
                           onChange={handleEditChange}
                           saveAttemptCount={saveAttemptCount}
                           onRepairChange={handleRepairChange}
+                          onNewRepairChange={handleNewRepairChange}
                           onDelete={handleDeleteAsset}
                         />
                       ))}
