@@ -22,6 +22,11 @@ vi.mock('@/store/notificationStore', () => ({
 vi.mock('./queryKeys', () => ({
   RECREATION_RESOURCE_QUERY_KEYS: {
     detail: vi.fn((id: string) => ['recreation-resource-admin', 'detail', id]),
+    summary: vi.fn((id: string) => [
+      'recreation-resource-admin',
+      'summary',
+      id,
+    ]),
   },
 }));
 
@@ -50,7 +55,7 @@ describe('useArchiveRecResource', () => {
     <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
   );
 
-  it('should successfully call api, set query data, and invalidate queries on success', async () => {
+  it('should successfully call api, update detail/summary cache, and invalidate queries on success', async () => {
     const setQueryDataSpy = vi.spyOn(queryClient, 'setQueryData');
     const invalidateQueriesSpy = vi.spyOn(queryClient, 'invalidateQueries');
 
@@ -66,13 +71,39 @@ describe('useArchiveRecResource', () => {
       recResourceId,
     });
 
-    // Verify cache updates with correct query key structure
-    expect(setQueryDataSpy).toHaveBeenCalledWith(
-      ['recreation-resource-admin', 'detail', recResourceId],
-      undefined,
-    );
+    // Verify optimistic updater is applied to both detail and summary caches.
+    const detailUpdater = setQueryDataSpy.mock.calls.find(
+      (call) => call[0][1] === 'detail',
+    )?.[1] as (input: any) => any;
+    const summaryUpdater = setQueryDataSpy.mock.calls.find(
+      (call) => call[0][1] === 'summary',
+    )?.[1] as (input: any) => any;
+
+    expect(typeof detailUpdater).toBe('function');
+    expect(typeof summaryUpdater).toBe('function');
+
+    const currentResource = {
+      rec_status_code: null,
+      display_on_public_site: true,
+      name: 'Test resource',
+    };
+
+    expect(detailUpdater(currentResource)).toMatchObject({
+      rec_status_code: 'AR',
+      display_on_public_site: false,
+      name: 'Test resource',
+    });
+    expect(summaryUpdater(currentResource)).toMatchObject({
+      rec_status_code: 'AR',
+      display_on_public_site: false,
+      name: 'Test resource',
+    });
+
     expect(invalidateQueriesSpy).toHaveBeenCalledWith({
       queryKey: ['recreation-resource-admin', 'detail', recResourceId],
+    });
+    expect(invalidateQueriesSpy).toHaveBeenCalledWith({
+      queryKey: ['recreation-resource-admin', 'summary', recResourceId],
     });
   });
 

@@ -48,7 +48,7 @@ describe('RecreationResourceService', () => {
     );
   });
 
-  it('should update the recreation resource status code to AR', async () => {
+  it('should archive the resource and disable public display', async () => {
     const recResourceId = 'REC123';
     (prisma.recreation_resource.update as any).mockResolvedValue({
       rec_resource_id: recResourceId,
@@ -60,7 +60,10 @@ describe('RecreationResourceService', () => {
     expect(prisma.recreation_resource.update).toHaveBeenCalledTimes(1);
     expect(prisma.recreation_resource.update).toHaveBeenCalledWith({
       where: { rec_resource_id: recResourceId },
-      data: { rec_status_code: 'AR' },
+      data: {
+        rec_status_code: 'AR',
+        display_on_public_site: false,
+      },
       select: { rec_resource_id: true },
     });
   });
