@@ -67,6 +67,10 @@ export const serializeAdminSearchRouteState = (
     search.closestCommunity = serializeListFilter(state.closestCommunity);
   }
 
+  if (state.visibleOnWebsite) {
+    search.visibleOnWebsite = state.visibleOnWebsite;
+  }
+
   if (state.establishment_date_from) {
     search.establishment_date_from = state.establishment_date_from;
   }
@@ -161,6 +165,11 @@ export const setAdminSearchClosestCommunityFilter = (
   state: AdminSearchRouteState,
   closestCommunity: string[],
 ): AdminSearchRouteState => setFilterState(state, { closestCommunity });
+
+export const setAdminSearchVisibleOnWebsiteFilter = (
+  state: AdminSearchRouteState,
+  visibleOnWebsite: AdminSearchRouteState['visibleOnWebsite'],
+): AdminSearchRouteState => setFilterState(state, { visibleOnWebsite });
 
 export const setAdminSearchEstablishmentDateFromFilter = (
   state: AdminSearchRouteState,

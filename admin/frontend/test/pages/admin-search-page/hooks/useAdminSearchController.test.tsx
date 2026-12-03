@@ -670,4 +670,30 @@ describe('useAdminSearchController', () => {
       resetScroll: false,
     });
   });
+
+  it('renders a visibleOnWebsite chip and clears it via chip action', () => {
+    const search = {
+      ...DEFAULT_ADMIN_SEARCH_STATE,
+      visibleOnWebsite: 'hidden' as const,
+    };
+    const { result } = renderHook(() => useAdminSearchController(search), {
+      wrapper: createWrapper(),
+    });
+
+    const chip = result.current.appliedFilterChips.find(
+      (entry) => entry.key === 'visibleOnWebsite:hidden',
+    );
+
+    expect(chip?.label).toBe('Visible on website: No');
+
+    act(() => {
+      chip?.onClear();
+    });
+
+    expect(mockNavigate).toHaveBeenCalledWith({
+      to: '/',
+      search: {},
+      resetScroll: false,
+    });
+  });
 });

@@ -145,6 +145,8 @@ describe('export dataset builders', () => {
     expect(sql).toContain('"ASSET_TYPE"');
     expect(sql).toContain('"ASSET_NAME"');
     expect(sql).toContain('"ASSET_TAG"');
+    expect(sql).toContain('"ACTUAL_VALUE"');
+    expect(sql).toContain('"DEFAULT_VALUE"');
     expect(sql).toContain('"INSTALLATION_DATE"');
     // Raw FK columns are intentionally omitted in favour of the resolved names.
     expect(sql).not.toContain('"PARENT_ID"');
