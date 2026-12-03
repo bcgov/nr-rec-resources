@@ -1,5 +1,8 @@
 import { RecResourceAssetsEditPage } from '@/pages/rec-resource-page/RecResourceAssetsEditPage';
 import { ROUTE_PATHS } from '@/constants/routes';
+import { addErrorNotification } from '@/store/notificationStore';
+import { useUnsavedChangesGuard } from '@/hooks/useUnsavedChangesGuard';
+import type { RepairFormState } from '@/pages/rec-resource-page/components/RecResourceAssetsSection/repairShared';
 import type { AssetEditFormValues } from '@/pages/rec-resource-page/components/RecResourceAssetsSection/AssetCardEdit';
 import type {
   Asset,
@@ -36,11 +39,12 @@ vi.mock('@tanstack/react-router', async (importOriginal) => {
   };
 });
 
+const mockAllowNavigation = vi.fn();
 vi.mock('@/hooks/useUnsavedChangesGuard', () => ({
-  useUnsavedChangesGuard: () => ({
-    allowNavigation: vi.fn(),
+  useUnsavedChangesGuard: vi.fn(() => ({
+    allowNavigation: mockAllowNavigation,
     unsavedChangesModal: null,
-  }),
+  })),
 }));
 
 vi.mock('@/services/hooks/recreation-resource-admin', () => ({
@@ -129,6 +133,16 @@ vi.mock(
   }),
 );
 
+const EMPTY_FORM: RepairFormState = {
+  repairCode: '',
+  estimatedCost: '',
+  actualCost: '',
+  completedDate: '',
+  startStation: '',
+  endStation: '',
+};
+let queuedNewRepair: RepairFormState = EMPTY_FORM;
+
 let queuedAssetPayload: AssetEditFormValues = {
   asset_comment: 'Updated comment',
   asset_length: '11',
@@ -147,6 +161,7 @@ vi.mock(
       asset,
       onChange,
       onRepairChange,
+      onNewRepairChange,
       onDelete,
       saveAttemptCount = 0,
     }: any) => {
@@ -172,6 +187,14 @@ vi.mock(
             }
           >
             queue-repair-{asset.asset_id}
+          </button>
+          <button
+            onClick={() => onNewRepairChange?.(asset.asset_id, queuedNewRepair)}
+          >
+            queue-new-repair-{asset.asset_id}
+          </button>
+          <button onClick={() => onNewRepairChange?.(asset.asset_id, null)}>
+            clear-new-repair-{asset.asset_id}
           </button>
           {onDelete && (
             <>
@@ -240,6 +263,7 @@ describe('RecResourceAssetsEditPage', () => {
   const mockUpdateRepair = vi.fn().mockResolvedValue(undefined);
   const mockUpdateResource = vi.fn().mockResolvedValue(undefined);
   const mockDeleteAsset = vi.fn().mockResolvedValue(undefined);
+  const mockCreateRepair = vi.fn().mockResolvedValue(undefined);
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -279,8 +303,13 @@ describe('RecResourceAssetsEditPage', () => {
       mutateAsync: mockUpdateAsset,
     } as any);
     vi.mocked(useCreateAssetRepair).mockReturnValue({
-      mutateAsync: vi.fn(),
+      mutateAsync: mockCreateRepair,
     } as any);
+    queuedNewRepair = {
+      ...EMPTY_FORM,
+      repairCode: 'R1',
+      estimatedCost: '120',
+    };
     vi.mocked(useUpdateAssetRepair).mockReturnValue({
       mutateAsync: mockUpdateRepair,
     } as any);
@@ -601,6 +630,219 @@ describe('RecResourceAssetsEditPage', () => {
         to: ROUTE_PATHS.REC_RESOURCE_ASSETS,
         params: { id: 'REC123' },
       });
+    });
+  });
+
+  describe('unsaved new repairs', () => {
+    beforeEach(() => {
+      vi.mocked(useSearch).mockReturnValue({ editGroup: '100' } as any);
+    });
+
+    const lastGuardArg = () =>
+      vi.mocked(useUnsavedChangesGuard).mock.lastCall?.[0];
+
+    it('creates a drafted repair on the main Save and navigates back', async () => {
+      const user = userEvent.setup();
+      render(<RecResourceAssetsEditPage />);
+
+      await user.click(
+        screen.getByRole('button', { name: 'queue-new-repair-10' }),
+      );
+      await user.click(screen.getByRole('button', { name: 'save-group-100' }));
+
+      await waitFor(() => {
+        expect(mockCreateRepair).toHaveBeenCalledWith({
+          assetId: 10,
+          recResourceId: 'REC123',
+          dto: {
+            recreation_remed_repair_code: 'R1',
+            estimated_repair_cost: 120,
+            actual_repair_cost: null,
+            repair_completed_date: null,
+            trail_segment_start: null,
+            trail_segment_end: null,
+          },
+        });
+        expect(mockNavigate).toHaveBeenCalledWith({
+          to: ROUTE_PATHS.REC_RESOURCE_ASSETS,
+          params: { id: 'REC123' },
+        });
+      });
+      expect(mockUpdateAsset).not.toHaveBeenCalled();
+      expect(mockAllowNavigation).toHaveBeenCalled();
+    });
+
+    it('saves a drafted repair alongside asset edits', async () => {
+      const user = userEvent.setup();
+      render(<RecResourceAssetsEditPage />);
+
+      await user.click(screen.getByRole('button', { name: 'queue-asset-10' }));
+      await user.click(
+        screen.getByRole('button', { name: 'queue-new-repair-10' }),
+      );
+      await user.click(screen.getByRole('button', { name: 'save-group-100' }));
+
+      await waitFor(() => {
+        expect(mockUpdateAsset).toHaveBeenCalledTimes(1);
+        expect(mockCreateRepair).toHaveBeenCalledTimes(1);
+      });
+    });
+
+    it('blocks Save when a drafted repair has data but no type', async () => {
+      const user = userEvent.setup();
+      queuedNewRepair = { ...EMPTY_FORM, estimatedCost: '50' };
+      render(<RecResourceAssetsEditPage />);
+
+      await user.click(
+        screen.getByRole('button', { name: 'queue-new-repair-10' }),
+      );
+      await user.click(screen.getByRole('button', { name: 'save-group-100' }));
+
+      expect(mockCreateRepair).not.toHaveBeenCalled();
+      expect(mockNavigate).not.toHaveBeenCalled();
+    });
+
+    it('blocks Save when a drafted repair has an invalid station', async () => {
+      const user = userEvent.setup();
+      queuedNewRepair = {
+        ...EMPTY_FORM,
+        repairCode: 'R1',
+        startStation: 'not a coordinate',
+      };
+      render(<RecResourceAssetsEditPage />);
+
+      await user.click(
+        screen.getByRole('button', { name: 'queue-new-repair-10' }),
+      );
+      await user.click(screen.getByRole('button', { name: 'save-group-100' }));
+
+      expect(mockCreateRepair).not.toHaveBeenCalled();
+      expect(mockNavigate).not.toHaveBeenCalled();
+    });
+
+    it('treats an untouched draft as no change', async () => {
+      const user = userEvent.setup();
+      queuedNewRepair = EMPTY_FORM;
+      render(<RecResourceAssetsEditPage />);
+
+      await user.click(
+        screen.getByRole('button', { name: 'queue-new-repair-10' }),
+      );
+      expect(lastGuardArg()).toBe(false);
+
+      await user.click(screen.getByRole('button', { name: 'save-group-100' }));
+
+      expect(addErrorNotification).toHaveBeenCalledWith(
+        'No changes to save.',
+        'saveAssets-no-changes',
+      );
+      expect(mockCreateRepair).not.toHaveBeenCalled();
+    });
+
+    it('drops a cleared draft', async () => {
+      const user = userEvent.setup();
+      render(<RecResourceAssetsEditPage />);
+
+      await user.click(
+        screen.getByRole('button', { name: 'queue-new-repair-10' }),
+      );
+      await user.click(
+        screen.getByRole('button', { name: 'clear-new-repair-10' }),
+      );
+      await user.click(screen.getByRole('button', { name: 'save-group-100' }));
+
+      expect(mockCreateRepair).not.toHaveBeenCalled();
+    });
+
+    it('drops the draft of a deleted asset', async () => {
+      const user = userEvent.setup();
+      vi.mocked(useGetAssetsByRecResourceId).mockReturnValue({
+        data: [buildAsset({ asset_id: 10 }), buildAsset({ asset_id: 11 })],
+        isLoading: false,
+        isError: false,
+      } as any);
+      render(<RecResourceAssetsEditPage />);
+
+      await user.click(
+        screen.getByRole('button', { name: 'queue-new-repair-10' }),
+      );
+      await user.click(screen.getByRole('button', { name: 'delete-asset-10' }));
+      await waitFor(() => expect(mockDeleteAsset).toHaveBeenCalled());
+      await waitFor(() => expect(lastGuardArg()).toBe(false));
+    });
+  });
+
+  describe('unsaved changes guard', () => {
+    const lastGuardArg = () =>
+      vi.mocked(useUnsavedChangesGuard).mock.lastCall?.[0];
+
+    beforeEach(() => {
+      vi.mocked(useSearch).mockReturnValue({ editGroup: '100' } as any);
+    });
+
+    it('is clean until something is edited', () => {
+      render(<RecResourceAssetsEditPage />);
+
+      expect(lastGuardArg()).toBe(false);
+    });
+
+    it('is dirty after an asset edit', async () => {
+      const user = userEvent.setup();
+      render(<RecResourceAssetsEditPage />);
+
+      await user.click(screen.getByRole('button', { name: 'queue-asset-10' }));
+
+      expect(lastGuardArg()).toBe(true);
+    });
+
+    it('is dirty after an existing repair edit', async () => {
+      const user = userEvent.setup();
+      render(<RecResourceAssetsEditPage />);
+
+      await user.click(screen.getByRole('button', { name: 'queue-repair-10' }));
+
+      expect(lastGuardArg()).toBe(true);
+    });
+
+    it('is dirty after a new repair draft with data', async () => {
+      const user = userEvent.setup();
+      render(<RecResourceAssetsEditPage />);
+
+      await user.click(
+        screen.getByRole('button', { name: 'queue-new-repair-10' }),
+      );
+
+      expect(lastGuardArg()).toBe(true);
+    });
+
+    it('lets Cancel through without a warning', async () => {
+      const user = userEvent.setup();
+      render(<RecResourceAssetsEditPage />);
+
+      await user.click(screen.getByRole('button', { name: 'queue-asset-10' }));
+      await user.click(
+        screen.getByRole('button', { name: 'cancel-group-100' }),
+      );
+
+      expect(mockAllowNavigation).toHaveBeenCalled();
+      expect(mockNavigate).toHaveBeenCalledWith({
+        to: ROUTE_PATHS.REC_RESOURCE_ASSETS,
+        params: { id: 'REC123' },
+      });
+    });
+
+    it('does not bypass the guard when Save is blocked by validation', async () => {
+      const user = userEvent.setup();
+      queuedNewRepair = { ...EMPTY_FORM, actualCost: '9' };
+      render(<RecResourceAssetsEditPage />);
+
+      await user.click(
+        screen.getByRole('button', { name: 'queue-new-repair-10' }),
+      );
+      await user.click(screen.getByRole('button', { name: 'save-group-100' }));
+
+      expect(mockAllowNavigation).not.toHaveBeenCalled();
+      expect(lastGuardArg()).toBe(true);
     });
   });
 });
