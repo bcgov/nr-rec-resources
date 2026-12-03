@@ -1,5 +1,11 @@
 import { RecResourceEstablishmentOrderSection } from '@/pages/rec-resource-page/components/RecResourceEstablishmentOrderSection';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import {
+  render,
+  screen,
+  waitFor,
+  within,
+  fireEvent,
+} from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import userEvent from '@testing-library/user-event';
 import * as services from '@/services';
@@ -21,9 +27,8 @@ vi.mock('@/pages/rec-resource-page/validation/fileUploadSchema', () => ({
   })),
 }));
 
-// Mock DocumentUploadModal and DeleteFileModal to avoid router/store dependencies
-vi.mock('@/components/file/DocumentUploadModal', () => ({
-  DocumentUploadModal: ({
+const mockDocumentUploadModal = vi.fn(
+  ({
     show,
     file,
     fileName,
@@ -46,6 +51,11 @@ vi.mock('@/components/file/DocumentUploadModal', () => ({
         <button onClick={onConfirm}>Upload</button>
       </div>
     ) : null,
+);
+
+// Mock DocumentUploadModal and DeleteFileModal to avoid router/store dependencies
+vi.mock('@/components/file/DocumentUploadModal', () => ({
+  DocumentUploadModal: (props: any) => mockDocumentUploadModal(props),
 }));
 vi.mock('@/components/delete-confirmation-modal/DeleteFileModal', () => ({
   DeleteFileModal: ({
@@ -282,6 +292,29 @@ describe('RecResourceEstablishmentOrderSection', () => {
       expect(fileInput).toBeInTheDocument();
       expect(fileInput).toHaveAttribute('accept', 'application/pdf');
     });
+
+    it('opens upload modal when a PDF is dropped on the upload tile', async () => {
+      render(<RecResourceEstablishmentOrderSection recResourceId="123" />);
+
+      const uploadTile = screen.getByTestId('upload-tile');
+      const droppedFile = new File(['pdf-content'], 'drop-test.pdf', {
+        type: 'application/pdf',
+      });
+
+      fireEvent.dragEnter(uploadTile, {
+        dataTransfer: { files: [droppedFile], types: ['Files'] },
+      });
+      fireEvent.drop(uploadTile, {
+        dataTransfer: { files: [droppedFile], types: ['Files'] },
+      });
+
+      await waitFor(() => {
+        expect(screen.getByTestId('document-upload-modal')).toBeInTheDocument();
+      });
+      expect(
+        screen.getByText('Upload establishment order'),
+      ).toBeInTheDocument();
+    });
   });
 
   describe('delete functionality', () => {
@@ -440,6 +473,14 @@ describe('RecResourceEstablishmentOrderSection', () => {
       expect(
         screen.queryByText('Upload establishment order'),
       ).not.toBeInTheDocument();
+    });
+
+    it('disables the default upload alert for establishment order uploads', () => {
+      render(<RecResourceEstablishmentOrderSection recResourceId="123" />);
+
+      expect(mockDocumentUploadModal).toHaveBeenCalled();
+      const lastProps = mockDocumentUploadModal.mock.lastCall?.[0];
+      expect(lastProps?.showAlert).toBe(false);
     });
 
     it('uses DeleteFileModal with custom establishment order props', async () => {

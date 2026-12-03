@@ -37,8 +37,12 @@ describe('FileUploadTile', () => {
     renderTile({ onFileDrop });
     const tile = screen.getByTestId('upload-tile');
 
-    fireEvent.dragEnter(tile, { dataTransfer: { files: [file] } });
-    fireEvent.drop(tile, { dataTransfer: { files: [file] } });
+    fireEvent.dragEnter(tile, {
+      dataTransfer: { files: [file], types: ['Files'] },
+    });
+    fireEvent.drop(tile, {
+      dataTransfer: { files: [file], types: ['Files'] },
+    });
 
     expect(onFileDrop).toHaveBeenCalledWith(file);
   });
@@ -47,10 +51,14 @@ describe('FileUploadTile', () => {
     renderTile({ onFileDrop: vi.fn() });
     const tile = screen.getByTestId('upload-tile');
 
-    fireEvent.dragEnter(tile, { dataTransfer: { files: [] } });
+    fireEvent.dragEnter(tile, {
+      dataTransfer: { files: [], types: ['Files'] },
+    });
     expect(tile).toHaveClass('active');
 
-    fireEvent.dragLeave(tile, { dataTransfer: { files: [] } });
+    fireEvent.dragLeave(tile, {
+      dataTransfer: { files: [], types: ['Files'] },
+    });
     expect(tile).not.toHaveClass('active');
   });
 
