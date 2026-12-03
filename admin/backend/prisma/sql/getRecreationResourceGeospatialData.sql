@@ -11,8 +11,7 @@
 --           FULL OUTER JOIN feature + site so we get a row even with only features or only site point.
 
 WITH
--- Feature geometry: prefer active/current rows. For a new resource with no approved
--- baseline, expose PND rows so a newly submitted baseline can be returned immediately.
+-- Feature geometry: use approved active/current rows only.
 feature_geom_normalized AS (
     SELECT
         rmf.rec_resource_id,
@@ -26,20 +25,8 @@ feature_geom_normalized AS (
     INNER JOIN rst.recreation_map_feature_geom rmfg USING (rmf_skey)
     WHERE rmf.rec_resource_id = $1
         AND rmf.retirement_date IS NULL
-        AND (
-            rmf.current_ind = 'Y'
-            OR (
-                rmf.current_ind = 'N'
-                AND rmf.amend_status_code = 'PND'
-                AND NOT EXISTS (
-                    SELECT 1
-                    FROM rst.recreation_map_feature active_rmf
-                    WHERE active_rmf.rec_resource_id = rmf.rec_resource_id
-                      AND active_rmf.current_ind = 'Y'
-                      AND active_rmf.retirement_date IS NULL
-                )
-            )
-        )
+        AND rmf.current_ind = 'Y'
+        AND rmf.amend_status_code = 'APP'
 ),
 -- Single ST_GeometryType per row so we can branch on polygon vs line in aggregates.
 feature_geom_typed AS (
