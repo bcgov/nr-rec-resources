@@ -589,6 +589,71 @@ describe('RecreationResourceRepository', () => {
         }),
       );
     });
+
+    it('should apply display_on_public_site filter when exactly one visibility value is provided', async () => {
+      (
+        prisma.$transaction as unknown as ReturnType<typeof vi.fn>
+      ).mockResolvedValue([1, []]);
+
+      await repo.searchResources({
+        display_on_public_site: ['true'],
+      });
+
+      expect(prisma.recreation_resource.count).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            AND: expect.arrayContaining([
+              {
+                display_on_public_site: true,
+              },
+            ]),
+          }),
+        }),
+      );
+    });
+
+    it('should skip display_on_public_site filter when both true and false are provided', async () => {
+      (
+        prisma.$transaction as unknown as ReturnType<typeof vi.fn>
+      ).mockResolvedValue([1, []]);
+
+      await repo.searchResources({
+        display_on_public_site: ['true', 'false'],
+      });
+
+      const where = prisma.recreation_resource.count.mock.calls[0]?.[0]
+        ?.where as { AND?: Array<Record<string, unknown>> };
+
+      const hasVisibilityFilter =
+        where.AND?.some((condition) => 'display_on_public_site' in condition) ??
+        false;
+      expect(hasVisibilityFilter).toBe(false);
+    });
+
+    it('should use explicit rec_status filters instead of the default archived exclusion', async () => {
+      (
+        prisma.$transaction as unknown as ReturnType<typeof vi.fn>
+      ).mockResolvedValue([1, []]);
+
+      await repo.searchResources({
+        rec_status: ['HI', 'AR'],
+      });
+
+      const where = prisma.recreation_resource.count.mock.calls[0]?.[0]
+        ?.where as { AND?: Array<Record<string, unknown>> };
+
+      expect(where.AND).toEqual(
+        expect.arrayContaining([{ rec_status_code: { in: ['HI', 'AR'] } }]),
+      );
+
+      const hasDefaultArchivedExclusion =
+        where.AND?.some(
+          (condition) =>
+            Array.isArray((condition as { OR?: unknown[] }).OR) &&
+            JSON.stringify(condition).includes('{"not":"AR"}'),
+        ) ?? false;
+      expect(hasDefaultArchivedExclusion).toBe(false);
+    });
   });
 
   describe('update', () => {

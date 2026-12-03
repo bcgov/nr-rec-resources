@@ -142,6 +142,43 @@ describe('recreation-resource-search.queries', () => {
     );
   });
 
+  it('applies display_on_public_site only when exactly one boolean value is provided', () => {
+    const whereVisible = buildSearchWhereSql({
+      display_on_public_site: ['true'],
+    });
+    const whereHidden = buildSearchWhereSql({
+      display_on_public_site: ['false'],
+    });
+    const whereBoth = buildSearchWhereSql({
+      display_on_public_site: ['true', 'false'],
+    });
+
+    expect(normalizeSql(whereVisible)).toContain(
+      'rr.display_on_public_site = ?',
+    );
+    expect(whereVisible.values).toContain(true);
+
+    expect(normalizeSql(whereHidden)).toContain(
+      'rr.display_on_public_site = ?',
+    );
+    expect(whereHidden.values).toContain(false);
+
+    expect(normalizeSql(whereBoth)).not.toContain(
+      'rr.display_on_public_site = ?',
+    );
+  });
+
+  it('uses explicit rec_status filters instead of the default archived exclusion', () => {
+    const whereSql = buildSearchWhereSql({ rec_status: ['HI', 'AR'] });
+    const normalizedSql = normalizeSql(whereSql);
+
+    expect(normalizedSql).toContain('rr.rec_status_code IN (?,?)');
+    expect(normalizedSql).not.toContain(
+      "rr.rec_status_code IS DISTINCT FROM 'AR'",
+    );
+    expect(whereSql.values).toEqual(['HI', 'AR']);
+  });
+
   it('maps raw SQL sorts and derived order clauses correctly', () => {
     expect(RAW_SQL_SORTS.has('type:asc')).toBe(true);
     expect(RAW_SQL_SORTS.has('public_access_status:asc')).toBe(true);
