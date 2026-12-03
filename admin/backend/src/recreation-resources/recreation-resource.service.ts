@@ -462,7 +462,10 @@ export class RecreationResourceService {
     // Perform the update - Prisma errors will be caught by global exception filter
     await this.prisma.recreation_resource.update({
       where: { rec_resource_id },
-      data: { rec_status_code: 'AR' },
+      data: {
+        rec_status_code: 'AR',
+        display_on_public_site: false,
+      },
       // Avoid selecting all columns on update response in drifted DBs.
       select: { rec_resource_id: true },
     });
