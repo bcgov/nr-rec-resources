@@ -151,9 +151,9 @@ describe('AssetCard', () => {
       'Campsite',
     ]);
 
-    expect(screen.getByText('50')).toBeInTheDocument();
-    expect(screen.getByText('10')).toBeInTheDocument();
-    expect(screen.getByText('5')).toBeInTheDocument();
+    expect(screen.getByText('50 m²')).toBeInTheDocument();
+    expect(screen.getByText('10 m')).toBeInTheDocument();
+    expect(screen.getByText('5 m')).toBeInTheDocument();
     // actual_value takes precedence over default_value
     expect(screen.getByText('$900')).toBeInTheDocument();
     // actual repair cost sums actual_repair_cost across all repairs
