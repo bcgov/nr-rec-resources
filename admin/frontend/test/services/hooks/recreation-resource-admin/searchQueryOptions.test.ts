@@ -180,4 +180,29 @@ describe('buildAdminSearchRequest', () => {
     expect(options.retry(0, { response: { status: 500 } } as any)).toBe(true);
     expect(options.retry(2, { response: { status: 500 } } as any)).toBe(false);
   });
+
+  it('tracks each search in matomo with the request and result count', async () => {
+    window._paq = [];
+    const apiClient = {
+      searchRecreationResources: vi
+        .fn()
+        .mockResolvedValue({ data: [], total: 3 }),
+    };
+    const search = { ...DEFAULT_ADMIN_SEARCH_STATE, q: 'cabin' };
+
+    try {
+      await getAdminSearchQueryOptions(apiClient as any, search).queryFn();
+
+      expect(window._paq).toEqual([
+        [
+          'trackSiteSearch',
+          JSON.stringify(buildAdminSearchRequest(search)),
+          'Search and filter query',
+          3,
+        ],
+      ]);
+    } finally {
+      delete window._paq;
+    }
+  });
 });
