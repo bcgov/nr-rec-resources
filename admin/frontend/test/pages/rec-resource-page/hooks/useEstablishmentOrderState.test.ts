@@ -148,6 +148,28 @@ describe('useEstablishmentOrderState', () => {
     });
   });
 
+  it('falls back to pdf extension when server doc extension is missing', () => {
+    vi.mocked(useGetEstablishmentOrderDocs).mockReturnValue({
+      data: [
+        {
+          s3_key: 'doc-no-ext',
+          title: 'No Extension Doc',
+          created_at: '2024-01-03T00:00:00Z',
+          url: 'https://example.com/doc-no-ext',
+          extension: undefined,
+        },
+      ],
+      isLoading: false,
+      refetch: mockRefetch,
+    } as any);
+
+    const { result } = renderHook(() =>
+      useEstablishmentOrderState('test-resource-id'),
+    );
+
+    expect(result.current.galleryFiles[0]?.extension).toBe('pdf');
+  });
+
   describe('handleUploadClick', () => {
     it('opens file picker and shows upload modal on file selection', async () => {
       const { result } = renderHook(() =>
@@ -553,6 +575,28 @@ describe('useEstablishmentOrderState', () => {
 
       expect(result.current.deleteModalState.show).toBe(true);
       expect(result.current.deleteModalState.file).toEqual(file);
+    });
+
+    it('does nothing when file is not found in docs', () => {
+      const { result } = renderHook(() =>
+        useEstablishmentOrderState('test-resource-id'),
+      );
+
+      const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null);
+      const missingFile = {
+        ...result.current.galleryFiles[0],
+        id: 'missing-doc',
+      };
+
+      act(() => {
+        result.current.handleFileAction(ACTION_TYPES.VIEW, missingFile)();
+      });
+
+      expect(openSpy).not.toHaveBeenCalled();
+      expect(fileUtils.downloadUrlAsFile).not.toHaveBeenCalled();
+      expect(result.current.deleteModalState.show).toBe(false);
+
+      openSpy.mockRestore();
     });
   });
 

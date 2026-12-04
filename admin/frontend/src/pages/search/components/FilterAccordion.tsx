@@ -25,6 +25,7 @@ type FilterAccordionControllerProps = Pick<
   | 'activityOptions'
   | 'accessOptions'
   | 'closestCommunityOptions'
+  | 'visibleOnWebsiteOptions'
   | 'establishedOptions'
   | 'publicAccessStatusOptions'
   | 'recStatusOptions'
@@ -50,6 +51,7 @@ const getEditableFilters = (
   activities: state.activities,
   access: state.access,
   closestCommunity: state.closestCommunity,
+  visibleOnWebsite: state.visibleOnWebsite,
   establishment_date_from: state.establishment_date_from,
   establishment_date_to: state.establishment_date_to,
   established: state.established,
@@ -76,6 +78,7 @@ export function FilterAccordion({
     activityOptions,
     accessOptions,
     closestCommunityOptions,
+    visibleOnWebsiteOptions,
     establishedOptions,
     publicAccessStatusOptions,
     recStatusOptions,
@@ -88,6 +91,7 @@ export function FilterAccordion({
     districtOptions,
     activityOptions,
     accessOptions,
+    visibleOnWebsiteOptions,
     establishedOptions,
     closestCommunityOptions: (closestCommunityOptions ?? []).map((item) => ({
       ...item,
@@ -273,6 +277,7 @@ export function FilterAccordion({
                     activities: draft.activities,
                     access: draft.access,
                     closestCommunity: draft.closestCommunity,
+                    visibleOnWebsite: draft.visibleOnWebsite,
                     establishment_date_from: draft.establishment_date_from,
                     establishment_date_to: draft.establishment_date_to,
                     established: draft.established,

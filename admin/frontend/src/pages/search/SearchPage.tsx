@@ -25,6 +25,7 @@ export function SearchPage() {
     activities: search.activities,
     access: search.access,
     closestCommunity: search.closestCommunity,
+    visibleOnWebsite: search.visibleOnWebsite,
     establishment_date_from: search.establishment_date_from,
     establishment_date_to: search.establishment_date_to,
     established: search.established,

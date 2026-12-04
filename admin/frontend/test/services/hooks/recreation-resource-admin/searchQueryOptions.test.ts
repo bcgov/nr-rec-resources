@@ -99,6 +99,31 @@ describe('buildAdminSearchRequest', () => {
     expect(result.establishmentDateTo).toBe('2021-12-31');
   });
 
+  it('maps visibleOnWebsite to displayOnPublicSite boolean arrays', () => {
+    const visibleResult = buildAdminSearchRequest({
+      ...DEFAULT_ADMIN_SEARCH_STATE,
+      visibleOnWebsite: 'visible',
+    });
+    const hiddenResult = buildAdminSearchRequest({
+      ...DEFAULT_ADMIN_SEARCH_STATE,
+      visibleOnWebsite: 'hidden',
+    });
+
+    expect(visibleResult.displayOnPublicSite).toEqual([true]);
+    expect(hiddenResult.displayOnPublicSite).toEqual([false]);
+  });
+
+  it('omits displayOnPublicSite when visibleOnWebsite is missing or unmapped', () => {
+    const missingResult = buildAdminSearchRequest(DEFAULT_ADMIN_SEARCH_STATE);
+    const unmappedResult = buildAdminSearchRequest({
+      ...DEFAULT_ADMIN_SEARCH_STATE,
+      visibleOnWebsite: 'unexpected' as any,
+    });
+
+    expect(missingResult.displayOnPublicSite).toBeUndefined();
+    expect(unmappedResult.displayOnPublicSite).toBeUndefined();
+  });
+
   it('builds query options that call the admin search API with the mapped request', async () => {
     const apiClient = {
       searchRecreationResources: vi

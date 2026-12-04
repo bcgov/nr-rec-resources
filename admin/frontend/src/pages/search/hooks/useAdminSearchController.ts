@@ -6,6 +6,7 @@ import {
   DEFAULT_ADMIN_SEARCH_STATE,
   EMPTY_ADMIN_SEARCH_FILTERS,
   PUBLIC_ACCESS_STATUS_OPTIONS,
+  WEBSITE_VISIBILITY_OPTIONS,
   type EditableAdminSearchFilters,
 } from '@/pages/search/constants';
 import {
@@ -33,6 +34,7 @@ import {
   setAdminSearchClosestCommunityFilter,
   setAdminSearchPublicAccessStatusFilter,
   setAdminSearchRecStatusFilter,
+  setAdminSearchVisibleOnWebsiteFilter,
 } from '@/pages/search/utils/urlState';
 import useGetRecreationResourceSearch from '@/services/hooks/recreation-resource-admin/useGetRecreationResourceSearch';
 import { GetOptionsByTypesTypesEnum } from '@/services/recreation-resource-admin/apis/RecreationResourcesApi';
@@ -50,6 +52,7 @@ const hasActiveEditableFilters = (search: AdminSearchRouteState) =>
   search.activities.length > 0 ||
   search.access.length > 0 ||
   search.closestCommunity.length > 0 ||
+  Boolean(search.visibleOnWebsite) ||
   search.publicAccessStatus.length > 0 ||
   search.recStatus.length > 0 ||
   Boolean(search.establishment_date_from) ||
@@ -174,6 +177,10 @@ export function useAdminSearchController(search: AdminSearchRouteState) {
     () => [...PUBLIC_ACCESS_STATUS_OPTIONS],
     [],
   );
+  const visibleOnWebsiteOptions = useMemo(
+    () => [...WEBSITE_VISIBILITY_OPTIONS],
+    [],
+  );
   const recStatusOptions = useMemo(
     () => sortOptionsByLabel(recStatusOptionsByType?.options ?? []),
     [recStatusOptionsByType],
@@ -248,6 +255,8 @@ export function useAdminSearchController(search: AdminSearchRouteState) {
         search.closestCommunity.filter((entry) => entry !== value),
       ),
     );
+  const clearVisibleOnWebsite = () =>
+    updateSearch(setAdminSearchVisibleOnWebsiteFilter(search, undefined));
   const addClosestCommunity = (value: string) => {
     const nextValue = value.trim();
 
@@ -318,6 +327,7 @@ export function useAdminSearchController(search: AdminSearchRouteState) {
       ),
       onClear: () => clearClosestCommunity(closestCommunity),
     })),
+
     ...search.publicAccessStatus.map((status) => ({
       key: `publicAccessStatus:${status}`,
       label: status,
@@ -355,6 +365,14 @@ export function useAdminSearchController(search: AdminSearchRouteState) {
       onClear: clearEstablished,
     });
   }
+
+  if (search.visibleOnWebsite) {
+    appliedFilterChips.push({
+      key: `visibleOnWebsite:${search.visibleOnWebsite}`,
+      label: `Visible on website: ${getOptionLabel(search.visibleOnWebsite, visibleOnWebsiteOptions)}`,
+      onClear: clearVisibleOnWebsite,
+    });
+  }
   const activeFilterStateKey = useMemo(
     () =>
       JSON.stringify({
@@ -363,6 +381,7 @@ export function useAdminSearchController(search: AdminSearchRouteState) {
         activities: search.activities,
         access: search.access,
         closestCommunity: search.closestCommunity,
+        visibleOnWebsite: search.visibleOnWebsite,
         establishment_date_from: search.establishment_date_from,
         establishment_date_to: search.establishment_date_to,
         established: search.established,
@@ -375,6 +394,7 @@ export function useAdminSearchController(search: AdminSearchRouteState) {
       search.activities,
       search.access,
       search.closestCommunity,
+      search.visibleOnWebsite,
       search.establishment_date_from,
       search.establishment_date_to,
       search.established,
@@ -417,6 +437,7 @@ export function useAdminSearchController(search: AdminSearchRouteState) {
     districtOptions,
     accessOptions,
     closestCommunityOptions,
+    visibleOnWebsiteOptions,
     establishedOptions,
     appliedFilterChips,
     hasAppliedState,
@@ -454,6 +475,7 @@ export function useAdminSearchController(search: AdminSearchRouteState) {
     clearAccess,
     addClosestCommunity,
     clearClosestCommunity,
+    clearVisibleOnWebsite,
     clearEstablishmentDateFrom,
     clearEstablishmentDateTo,
     clearEstablished,

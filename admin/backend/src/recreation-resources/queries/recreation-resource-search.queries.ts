@@ -119,6 +119,22 @@ function parseIntegerCodes(values?: string[]): number[] {
   );
 }
 
+function parseBooleanFlags(values?: string[]): boolean[] {
+  return (
+    values
+      ?.flatMap((value) => {
+        if (value === 'true') {
+          return [true];
+        }
+        if (value === 'false') {
+          return [false];
+        }
+        return [];
+      })
+      .filter((value, index, entries) => entries.indexOf(value) === index) ?? []
+  );
+}
+
 function buildSearchTextCondition(searchTerm?: string): Prisma.Sql | null {
   const trimmedQuery = searchTerm?.trim();
   if (!trimmedQuery) {
@@ -191,6 +207,11 @@ export function buildSearchWhereSql(
   query: AdminSearchQueryDto,
   includeArchived = false,
 ): Prisma.Sql {
+  const websiteVisibilityFlags = parseBooleanFlags(
+    query.display_on_public_site,
+  );
+  const shouldFilterByWebsiteVisibility = websiteVisibilityFlags.length === 1;
+
   const conditions = [
     buildSearchTextCondition(query.q),
     buildMultiValueExistsCondition({
@@ -226,6 +247,9 @@ export function buildSearchWhereSql(
     buildDateCondition(query.establishment_date_from, '>='),
     buildDateCondition(query.establishment_date_to, '<='),
     buildEstablishedCondition(query.established),
+    shouldFilterByWebsiteVisibility
+      ? Prisma.sql`rr.display_on_public_site = ${websiteVisibilityFlags[0]}`
+      : null,
     query.public_access_status?.length
       ? Prisma.sql`
         COALESCE(
