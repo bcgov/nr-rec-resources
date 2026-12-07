@@ -118,6 +118,11 @@ const _recreationResourceSummarySelect = {
       current_ind: 'Y',
       retirement_date: null,
     } as any,
+    orderBy: [
+      { amend_status_date: 'desc' },
+      { updated_at: 'desc' },
+      { rmf_skey: 'desc' },
+    ],
     select: {
       recreation_resource_type_code: {
         select: {
@@ -181,6 +186,11 @@ const _recreationResourceSelect = {
       current_ind: 'Y',
       retirement_date: null,
     } as any,
+    orderBy: [
+      { amend_status_date: 'desc' },
+      { updated_at: 'desc' },
+      { rmf_skey: 'desc' },
+    ],
     select: {
       recreation_resource_type_code: {
         select: {
