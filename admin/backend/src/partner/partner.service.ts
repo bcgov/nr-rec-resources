@@ -6,6 +6,10 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { AppConfigService } from '@/app-config/app-config.service';
+import {
+  ExternalIntegration,
+  trackedFetch,
+} from '@shared/api/external-call/external-call.tracker';
 import { PrismaService } from '@/prisma.service';
 import type { AgreementHolderClientPublicViewDto } from './dtos/agreement-holder-client-public-view.dto';
 import type { ClientPublicViewDto } from './dtos/client-public-view.dto';
@@ -137,6 +141,7 @@ export class PartnerService {
 
     const result = await this.fetchJson<ClientPublicViewDto[]>(
       `${this.baseUrl}/api/clients/search/by?${query.toString()}`,
+      'searchClients',
       true,
     );
 
@@ -420,9 +425,14 @@ export class PartnerService {
 
   private async fetchJson<T>(
     url: string,
+    operation: string,
     captureTotalCount = false,
   ): Promise<{ body: T; totalCount: number | null }> {
-    const response = await fetch(url, { headers: this.headers });
+    const response = await trackedFetch(
+      url,
+      { headers: this.headers },
+      { integration: ExternalIntegration.FOREST_CLIENT, operation },
+    );
     const responseText = await response.text();
 
     if (!response.ok) {
@@ -510,6 +520,7 @@ export class PartnerService {
   ): Promise<ClientPublicViewDto> {
     const result = await this.fetchJson<ForestClientPublicView>(
       `${this.baseUrl}/api/clients/findByClientNumber/${encodeURIComponent(clientNumber)}`,
+      'findClientByClientNumber',
     );
 
     return this.enrichClient(result.body ?? {});
@@ -540,6 +551,7 @@ export class PartnerService {
     while (true) {
       const result = await this.fetchJson<ForestClientLocation[]>(
         `${this.baseUrl}/api/clients/${encodeURIComponent(clientNumber)}/locations?page=${page}&size=${pageSize}`,
+        'getClientLocations',
         true,
       );
       const pageResults = result.body ?? [];
@@ -573,6 +585,7 @@ export class PartnerService {
   ): Promise<ForestClientLocation> {
     const result = await this.fetchJson<ForestClientLocation>(
       `${this.baseUrl}/api/clients/${encodeURIComponent(clientNumber)}/locations/${encodeURIComponent(locationNumber)}`,
+      'getClientLocation',
     );
 
     return result.body ?? {};

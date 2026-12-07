@@ -86,3 +86,10 @@ export const toEnum = <T extends string>(
   value && (Object.values(enumObj) as string[]).includes(value)
     ? (value as T)
     : undefined;
+
+// URI path segment for the Exhibit A endpoints, also called by SNCSC
+export const EXHIBIT_A_PATH = 'exhibit-a';
+
+// Full mounted path, including the global prefix and URI version. Scopes the
+// failure metrics middleware, so it has to match the controller.
+export const EXHIBIT_A_ROUTE_PREFIX = `/api/v1/${EXHIBIT_A_PATH}`;

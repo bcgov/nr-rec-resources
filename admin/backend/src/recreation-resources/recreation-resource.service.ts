@@ -3,8 +3,13 @@ import { getRecreationResourceSuggestions } from '@prisma-generated-sql/getRecre
 import { PrismaService } from '@/prisma.service';
 import { SncscStatusRequestService } from '@/sncsc/sncsc-status-request.service';
 import {
+  ExternalIntegration,
+  trackedFetch,
+} from '@shared/api/external-call/external-call.tracker';
+import {
   Injectable,
   InternalServerErrorException,
+  Logger,
   NotFoundException,
   Optional,
 } from '@nestjs/common';
@@ -36,6 +41,7 @@ import { formatRecreationResourceDetailResults } from './utils';
 
 @Injectable()
 export class RecreationResourceService {
+  private readonly logger = new Logger(RecreationResourceService.name);
   private static readonly SUMMARY_CACHE_TTL_MS = 30_000;
   private static readonly SEARCH_CACHE_TTL_MS = 15_000;
 
@@ -374,9 +380,13 @@ export class RecreationResourceService {
     const query = new URLSearchParams({ acronym });
 
     try {
-      const response = await fetch(
+      const response = await trackedFetch(
         `${baseUrl}/api/clients/findByAcronym?${query.toString()}`,
         { headers },
+        {
+          integration: ExternalIntegration.FOREST_CLIENT,
+          operation: 'findClientByAcronym',
+        },
       );
 
       if (!response.ok) {
@@ -406,7 +416,11 @@ export class RecreationResourceService {
         client_number: match.clientNumber,
         client_name: match.clientName,
       };
-    } catch {
+    } catch (error) {
+      // http failures are already logged by trackedFetch, this covers bad json
+      this.logger.warn(
+        `Forest Client lookup for acronym ${acronym} failed, continuing without client info: ${error instanceof Error ? error.message : String(error)}`,
+      );
       return null;
     }
   }

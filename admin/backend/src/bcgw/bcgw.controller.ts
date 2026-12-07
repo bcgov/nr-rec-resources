@@ -46,6 +46,7 @@ import {
   BcgwRecreationPolygonsFeatureCollectionDto,
 } from './dto/bcgw-recreation-polygons.dto';
 import { BCGW_LAYERS } from './export/bcgw-layers';
+import { BCGW_PATH } from './bcgw.constants';
 
 /**
  * Each layer is served two ways.
@@ -81,7 +82,7 @@ const PAGINATED_DESCRIPTION =
   'redirects to a pre-generated file.';
 
 @ApiTags('bcgw')
-@Controller({ path: 'bcgw', version: '1' })
+@Controller({ path: BCGW_PATH, version: '1' })
 export class BcgwController {
   constructor(
     private readonly bcgwService: BcgwService,

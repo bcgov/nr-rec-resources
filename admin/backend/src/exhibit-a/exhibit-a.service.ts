@@ -3,6 +3,10 @@ import { AppConfigService } from '@/app-config/app-config.service';
 import { PrismaService } from '@/prisma.service';
 import { S3Service } from '@/s3/s3.service';
 import {
+  ExternalIntegration,
+  trackedFetch,
+} from '@shared/api/external-call/external-call.tracker';
+import {
   BadRequestException,
   BadGatewayException,
   Injectable,
@@ -503,6 +507,7 @@ export class ExhibitAService {
 
     const payload = await this.fetchJson<BcgsQueryResponse>(
       `${BCGS_MAP_SHEET_LAYER_URL}?${params.toString()}`,
+      'queryBcgsMapSheets',
     );
 
     if (payload.error?.message) {
@@ -931,6 +936,7 @@ export class ExhibitAService {
     for (const path of ['?f=pjson', '/layers?f=pjson']) {
       const payload = await this.fetchJson<LayersPayload>(
         `${mapServerUrl}${path}`,
+        'getMapServerLayers',
       );
       ids = (Array.isArray(payload.layers) ? payload.layers : []).flatMap(
         (l) => (typeof l?.id === 'number' ? [l.id] : []),
@@ -969,6 +975,7 @@ export class ExhibitAService {
 
     const response = await this.fetchJson<Json>(
       endpoint,
+      'exportWebMap',
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
@@ -990,15 +997,17 @@ export class ExhibitAService {
   /** fetch with a timeout; non-2xx and network/timeout errors become BadGateway. */
   private async http(
     url: string,
+    operation: string,
     init?: RequestInit,
     timeoutMs = FETCH_TIMEOUT_MS,
   ): Promise<Response> {
     let response: Response;
     try {
-      response = await fetch(url, {
-        ...init,
-        signal: AbortSignal.timeout(timeoutMs),
-      });
+      response = await trackedFetch(
+        url,
+        { ...init, signal: AbortSignal.timeout(timeoutMs) },
+        { integration: ExternalIntegration.ARCGIS, operation },
+      );
     } catch (error) {
       const message = error instanceof Error ? error.message : 'unknown error';
       throw new BadGatewayException(
@@ -1015,14 +1024,22 @@ export class ExhibitAService {
 
   private async fetchJson<T>(
     url: string,
+    operation: string,
     init?: RequestInit,
     timeoutMs?: number,
   ): Promise<T> {
-    return (await (await this.http(url, init, timeoutMs)).json()) as T;
+    return (await (
+      await this.http(url, operation, init, timeoutMs)
+    ).json()) as T;
   }
 
   private async downloadBinary(url: string): Promise<Buffer> {
-    const response = await this.http(url, undefined, EXPORT_TIMEOUT_MS);
+    const response = await this.http(
+      url,
+      'downloadMapImage',
+      undefined,
+      EXPORT_TIMEOUT_MS,
+    );
     return Buffer.from(await response.arrayBuffer());
   }
 
