@@ -90,6 +90,5 @@ export const toEnum = <T extends string>(
 // URI path segment for the Exhibit A endpoints, also called by SNCSC
 export const EXHIBIT_A_PATH = 'exhibit-a';
 
-// Full mounted path, including the global prefix and URI version. Scopes the
-// failure metrics middleware, so it has to match the controller.
+// full path with /api/v1, has to match the controller or failures won't get tracked
 export const EXHIBIT_A_ROUTE_PREFIX = `/api/v1/${EXHIBIT_A_PATH}`;

@@ -1,6 +1,5 @@
 // URI path segment for the BCGW replication endpoints
 export const BCGW_PATH = 'bcgw';
 
-// Full mounted path, including the global prefix and URI version. Scopes the
-// failure metrics middleware, so it has to match the controller.
+// full path with /api/v1, has to match the controller or failures won't get tracked
 export const BCGW_ROUTE_PREFIX = `/api/v1/${BCGW_PATH}`;
