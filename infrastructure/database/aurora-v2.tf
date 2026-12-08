@@ -18,6 +18,18 @@ resource "random_password" "db_master_password" {
   override_special = "!#$%&*()-_=+[]{}<>:?"
 }
 
+resource "random_password" "db_public_app_password" {
+  length           = 24
+  special          = true
+  override_special = "!#$%&*()-_=+[]{}<>:?"
+}
+
+resource "random_password" "db_admin_app_password" {
+  length           = 24
+  special          = true
+  override_special = "!#$%&*()-_=+[]{}<>:?"
+}
+
 resource "aws_db_subnet_group" "db_subnet_group" {
   description = "For Aurora cluster ${var.db_cluster_name}"
   name        = "${var.db_cluster_name}-subnet-group"
@@ -82,6 +94,42 @@ resource "aws_secretsmanager_secret_version" "db_mastercreds_secret_version" {
    {
     "username": "${var.db_master_username}",
     "password": "${random_password.db_master_password.result}"
+   }
+EOF
+}
+
+resource "aws_secretsmanager_secret" "db_public_app_creds_secret" {
+  name = "aurora-postgis-db-public-app-creds-${var.target_env}_${var.app_env}"
+
+  tags = {
+    managed-by = "terraform"
+  }
+}
+
+resource "aws_secretsmanager_secret_version" "db_public_app_creds_secret_version" {
+  secret_id = aws_secretsmanager_secret.db_public_app_creds_secret.id
+  secret_string = <<EOF
+   {
+    "username": "public_app",
+    "password": "${random_password.db_public_app_password.result}"
+   }
+EOF
+}
+
+resource "aws_secretsmanager_secret" "db_admin_app_creds_secret" {
+  name = "aurora-postgis-db-admin-app-creds-${var.target_env}_${var.app_env}"
+
+  tags = {
+    managed-by = "terraform"
+  }
+}
+
+resource "aws_secretsmanager_secret_version" "db_admin_app_creds_secret_version" {
+  secret_id = aws_secretsmanager_secret.db_admin_app_creds_secret.id
+  secret_string = <<EOF
+   {
+    "username": "admin_app",
+    "password": "${random_password.db_admin_app_password.result}"
    }
 EOF
 }
