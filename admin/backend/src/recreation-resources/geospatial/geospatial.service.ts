@@ -292,7 +292,8 @@ const extractSourceMetrics = (
     areaHa,
     perimeterKm,
     rightOfWayM,
-    lengthKm: rawLength,
+    // Non-linear features should not inherit FEATURE_LE as map-feature length.
+    lengthKm: null,
   };
 };
 
@@ -809,16 +810,30 @@ export class GeospatialService {
     return Prisma.sql`
       CASE
         WHEN normalized.geometry_type_code = 'P'
-          THEN COALESCE(
-            normalized.source_area_ha,
-            ROUND((public.ST_Area(normalized.geom_3005) / 10000)::numeric, 4)
-          )
+          THEN ROUND((public.ST_Area(normalized.geom_3005) / 10000)::numeric, 4)
         WHEN normalized.geometry_type_code = 'L'
-          THEN CASE
-                 WHEN normalized.source_right_of_way_m IS NOT NULL AND normalized.length_km IS NOT NULL
-                   THEN ROUND((normalized.length_km * normalized.source_right_of_way_m / 10)::numeric, 4)
-                 ELSE NULL
-               END
+          THEN COALESCE(
+                 normalized.source_area_ha,
+                 CASE
+                   WHEN COALESCE(
+                          normalized.length_km,
+                          ROUND((public.ST_Length(normalized.geom_3005) / 1000)::numeric, 4)
+                        ) IS NOT NULL
+                     AND normalized.source_right_of_way_m IS NOT NULL
+                     THEN ROUND(
+                       (
+                         COALESCE(
+                           normalized.length_km,
+                           ROUND((public.ST_Length(normalized.geom_3005) / 1000)::numeric, 4)
+                         )
+                         * normalized.source_right_of_way_m
+                         / 10
+                       )::numeric,
+                       4
+                     )
+                   ELSE NULL
+                 END
+               )
         ELSE NULL
       END,
       COALESCE(
@@ -831,10 +846,7 @@ export class GeospatialService {
       ),
       CASE
         WHEN normalized.geometry_type_code = 'P'
-          THEN COALESCE(
-            normalized.source_perimeter_km,
-            ROUND((public.ST_Perimeter(normalized.geom_3005) / 1000)::numeric, 4)
-          )
+          THEN ROUND((public.ST_Perimeter(normalized.geom_3005) / 1000)::numeric, 4)
         ELSE NULL
       END
     `;
