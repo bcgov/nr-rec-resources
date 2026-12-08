@@ -118,7 +118,7 @@ export async function trackExternalCall<T>(
     operation: options.operation,
     method: options.method.toUpperCase(),
     url: sanitizeUrl(options.url),
-    context: options.context && sanitizeContext(options.context),
+    details: options.context && sanitizeContext(options.context),
   };
 
   const fail = (durationMs: number, failure: Failure, stack?: string) => {

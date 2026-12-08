@@ -67,7 +67,7 @@ describe('trackExternalCall', () => {
         outcome: 'success',
         status: 200,
         durationMs: expect.any(Number),
-        context: { applicationGUID: 'abc' },
+        details: { applicationGUID: 'abc' },
       }),
     );
     expect(errorSpy).not.toHaveBeenCalled();
@@ -203,7 +203,7 @@ describe('trackExternalCall', () => {
 
     const logged = logSpy.mock.calls[0]![0] as Record<string, unknown>;
     expect(logged.url).toBe('https://x.example/q?api_key=[redacted]&id=1');
-    expect(logged.context).toEqual({ client_secret: '[redacted]', id: 1 });
+    expect(logged.details).toEqual({ client_secret: '[redacted]', id: 1 });
   });
 
   it('still works when metrics are not registered or fail', async () => {
