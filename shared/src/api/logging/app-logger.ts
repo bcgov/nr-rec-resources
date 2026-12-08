@@ -53,10 +53,6 @@ const localFormat = combine(
   }),
 );
 
-/**
- * App-wide Nest logger. JSON when deployed, readable text locally.
- * Deployed envs log at info unless LOG_LEVEL says otherwise.
- */
 export function createAppLogger(): LoggerService {
   const local = isLocal();
 

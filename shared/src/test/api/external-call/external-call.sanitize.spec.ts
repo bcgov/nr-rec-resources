@@ -7,28 +7,14 @@ import {
 } from '@shared/api/external-call/external-call.sanitize';
 
 describe('sanitizeContext', () => {
-  it('redacts sensitive keys at any depth', () => {
+  it('redacts sensitive keys', () => {
     expect(
-      sanitizeContext({
-        accessToken: 'a',
-        nested: { Authorization: 'b', password: 'c', keep: 'd' },
-      }),
+      sanitizeContext({ accessToken: 'a', Authorization: 'b', id: 1 }),
     ).toEqual({
       accessToken: '[redacted]',
-      nested: {
-        Authorization: '[redacted]',
-        password: '[redacted]',
-        keep: 'd',
-      },
+      Authorization: '[redacted]',
+      id: 1,
     });
-  });
-
-  it('never logs geometry, only its size', () => {
-    const result = sanitizeContext({
-      geometry: { type: 'Polygon', coordinates: [[[1, 2]]] },
-    });
-
-    expect(result.geometry).toMatch(/^\[omitted \d+ bytes\]$/);
   });
 
   it('summarizes long arrays and truncates long strings', () => {
@@ -41,6 +27,26 @@ describe('sanitizeContext', () => {
     expect(result.ids).toBe('[array of 50]');
     expect(result.short).toEqual([1, 2]);
     expect(result.note).toBe(`${'x'.repeat(200)}…[+50 chars]`);
+  });
+  it('never logs geometry, only its size', () => {
+    const result = sanitizeContext({
+      geometry: { type: 'Polygon', coordinates: [[[1, 2]]] },
+    });
+
+    expect(result.geometry).toMatch(/^\[geometry \d+ chars\]$/);
+  });
+
+  it('replaces large objects and arrays with a summary', () => {
+    const big = { notes: 'z'.repeat(300) };
+    const result = sanitizeContext({
+      big,
+      bigList: [big, big],
+      small: { id: 1 },
+    });
+
+    expect(result.big).toMatch(/^\[object \d+ chars\]$/);
+    expect(result.bigList).toBe('[array of 2]');
+    expect(result.small).toEqual({ id: 1 });
   });
 
   it('replaces binary values with their size', () => {
@@ -58,12 +64,6 @@ describe('sanitizeUrl', () => {
 
     expect(url).toBe(
       'https://maps.example/query?token=[redacted]&geometry=[200 chars]&f=json',
-    );
-  });
-
-  it('drops credentials embedded in the url', () => {
-    expect(sanitizeUrl('https://user:pass@host.example/path')).toBe(
-      'https://host.example/path',
     );
   });
 

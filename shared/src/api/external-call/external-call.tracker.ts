@@ -7,7 +7,7 @@ import {
   toExcerpt,
 } from './external-call.sanitize';
 
-// logType lets Logs Insights pick these lines out from everything else
+// lets Logs Insights filter for these lines
 export const EXTERNAL_CALL_LOG_TYPE = 'external_call';
 
 export enum ExternalIntegration {
@@ -20,7 +20,7 @@ export enum ExternalIntegration {
 export interface ExternalCallMeta {
   integration: ExternalIntegration;
   operation: string;
-  /** a few ids to find the record again, never the request body */
+  /** a few ids to find the record again, not the entire request body */
   context?: Record<string, unknown>;
 }
 
@@ -29,18 +29,17 @@ export interface ExternalCallOptions extends ExternalCallMeta {
   url: string;
 }
 
-interface FailureDetails {
+interface Failure {
   errorType: ErrorTypes;
   status?: number;
   errorMessage?: string;
   errorCode?: string;
   responseExcerpt?: string;
-  stack?: string;
 }
 
 const logger = new Logger('ExternalCall');
 
-// set by ApiMetricsModule at startup, unset in unit tests so they only log
+// set by ApiMetricsModule at startup, unset in tests
 let metricsService: ApiMetricsService | undefined;
 
 export function registerExternalCallMetrics(
@@ -55,64 +54,34 @@ function errorTypeForStatus(status: number): ErrorTypes {
     : ErrorTypes.CLIENT;
 }
 
-function readStatus(result: unknown): number | undefined {
-  const status = (result as { status?: unknown } | null)?.status;
-  return typeof status === 'number' ? status : undefined;
-}
-
-async function readFailedBody(result: unknown): Promise<string | undefined> {
-  // fetch Response: read a clone so the caller can still read the body
-  const response = result as { clone?: () => { text(): Promise<string> } };
-  if (typeof response?.clone === 'function') {
-    try {
-      return toExcerpt(await response.clone().text());
-    } catch {
-      return undefined;
-    }
-  }
-  return toExcerpt((result as { data?: unknown })?.data);
-}
-
-// Handles both fetch errors (TypeError with a cause, TimeoutError from
-// AbortSignal.timeout) and axios errors (code + optional response).
-function describeThrown(error: unknown): FailureDetails {
-  const err = (error ?? {}) as {
-    name?: string;
-    message?: string;
-    code?: string;
-    stack?: string;
-    cause?: { code?: string; message?: string };
-    response?: { status?: number; data?: unknown };
-  };
-
-  const base = {
-    errorMessage: err.cause?.message
-      ? `${err.message} (${err.cause.message})`
-      : err.message,
-    errorCode: err.code ?? err.cause?.code,
-    stack: err.stack,
-  };
-
-  const status = err.response?.status;
-  if (typeof status === 'number') {
-    return {
-      ...base,
-      errorType: errorTypeForStatus(status),
-      status,
-      responseExcerpt: toExcerpt(err.response?.data),
-    };
-  }
-
+// works for both fetch and axios errors
+function describeError(error: any): Failure {
+  const status = error?.response?.status;
   const isTimeout =
-    err.name === 'TimeoutError' ||
-    err.name === 'AbortError' ||
-    err.code === 'ECONNABORTED' ||
-    err.code === 'ETIMEDOUT' ||
-    err.cause?.code === 'UND_ERR_CONNECT_TIMEOUT';
+    error?.name === 'TimeoutError' ||
+    error?.code === 'ECONNABORTED' ||
+    error?.code === 'ETIMEDOUT' ||
+    error?.cause?.code === 'UND_ERR_CONNECT_TIMEOUT';
+
+  let errorType = ErrorTypes.NETWORK;
+  if (typeof status === 'number') {
+    errorType = errorTypeForStatus(status);
+  } else if (isTimeout) {
+    errorType = ErrorTypes.TIMEOUT;
+  }
+
+  // fetch puts the real reason in the cause
+  let errorMessage = error?.message;
+  if (error?.cause?.message) {
+    errorMessage = `${errorMessage} (${error.cause.message})`;
+  }
 
   return {
-    ...base,
-    errorType: isTimeout ? ErrorTypes.TIMEOUT : ErrorTypes.NETWORK,
+    errorType,
+    status,
+    errorMessage,
+    errorCode: error?.code ?? error?.cause?.code,
+    responseExcerpt: toExcerpt(error?.response?.data),
   };
 }
 
@@ -121,96 +90,91 @@ function publishMetrics(
   durationMs: number,
   errorType?: ErrorTypes,
 ): void {
-  if (!metricsService) return;
   try {
-    void metricsService
-      .publish(
-        metricsService.buildExternalCallDatums(
-          options.integration,
-          options.operation,
-          durationMs,
-          errorType,
-        ),
-      )
-      .catch(() => undefined);
+    const datums = metricsService?.buildExternalCallDatums(
+      options.integration,
+      options.operation,
+      durationMs,
+      errorType,
+    );
+    if (datums) void metricsService?.publish(datums).catch(() => undefined);
   } catch {
-    /* metrics must never break the call */
+    // metrics must never break the call
   }
 }
 
 /**
- * Wraps one request to an external system: logs before and after, and sends
- * count, latency and error metrics. The result or error is passed through
- * untouched, so callers keep their own error handling.
- *
- * A resolved result with status >= 400 (fetch doesn't throw on those) is
- * logged and counted as a failure too.
+ * Logs and records metrics for one external call. Results and errors pass
+ * through untouched. fetch doesn't throw on 4xx/5xx, so those count as failures.
  */
 export async function trackExternalCall<T>(
   options: ExternalCallOptions,
   call: () => Promise<T>,
 ): Promise<T> {
-  const logFields = {
+  const label = `${options.integration} ${options.operation}`;
+  const fields = {
     logType: EXTERNAL_CALL_LOG_TYPE,
     integration: options.integration,
     operation: options.operation,
     method: options.method.toUpperCase(),
     url: sanitizeUrl(options.url),
-    ...(options.context && { context: sanitizeContext(options.context) }),
+    context: options.context && sanitizeContext(options.context),
   };
-  const label = `${options.integration} ${options.operation}`;
 
-  logger.debug({ message: `${label} started`, ...logFields });
-
-  const start = Date.now();
-  const logFailure = (durationMs: number, failure: FailureDetails) => {
-    const { stack, ...details } = failure;
+  const fail = (durationMs: number, failure: Failure, stack?: string) => {
     logger.error(
       {
         message: `${label} failed`,
-        ...logFields,
+        ...fields,
         outcome: 'failure',
         durationMs,
-        ...details,
+        ...failure,
       },
       stack,
     );
     publishMetrics(options, durationMs, failure.errorType);
   };
 
+  logger.debug({ message: `${label} started`, ...fields });
+  const start = Date.now();
+
   let result: T;
   try {
     result = await call();
   } catch (error) {
-    logFailure(Date.now() - start, describeThrown(error));
+    fail(Date.now() - start, describeError(error), (error as Error)?.stack);
     throw error;
   }
 
   const durationMs = Date.now() - start;
-  const status = readStatus(result);
+  const status = (result as { status?: number })?.status;
 
-  if (status !== undefined && status >= HttpStatus.BAD_REQUEST) {
-    logFailure(durationMs, {
+  if (typeof status === 'number' && status >= HttpStatus.BAD_REQUEST) {
+    // read a clone so the caller can still read the body
+    const body = await (result as unknown as Response)
+      .clone?.()
+      .text()
+      .catch(() => undefined);
+    fail(durationMs, {
       errorType: errorTypeForStatus(status),
       status,
-      responseExcerpt: await readFailedBody(result),
+      responseExcerpt: toExcerpt(body),
     });
     return result;
   }
 
   logger.log({
     message: `${label} succeeded`,
-    ...logFields,
+    ...fields,
     outcome: 'success',
     status,
     durationMs,
   });
   publishMetrics(options, durationMs);
-
   return result;
 }
 
-/** `fetch` with tracking. Same signature as fetch plus the tracking meta. */
+/** fetch, but tracked */
 export function trackedFetch(
   url: string,
   init: RequestInit | undefined,

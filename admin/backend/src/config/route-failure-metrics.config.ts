@@ -67,12 +67,10 @@ function logRouteFailure(
 }
 
 /**
- * Records 4xx / 5xx responses on an integration route as CloudWatch failure
- * metrics, and logs one line per failure with the reason.
+ * Records and logs every 4xx/5xx on an integration route.
  *
- * Plain Express middleware rather than a Nest enhancer: guards run before
- * interceptors, so ApiMetricsInterceptor never sees 401 / 403. 'finish' catches
- * those plus validation errors, handler errors and 404s on unmatched subpaths.
+ * Plain Express middleware so it also catches 401/403s, which guards reject
+ * before ApiMetricsInterceptor ever runs.
  */
 export function createRouteFailureMetricsHandler(
   route: string,
