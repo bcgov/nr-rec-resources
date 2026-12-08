@@ -750,6 +750,7 @@ export class GeospatialService {
         rec_resource_id,
         section_id,
         amendment_id,
+        current_ind,
         recreation_map_feature_guid,
         retirement_date,
         created_by,
@@ -760,8 +761,11 @@ export class GeospatialService {
         ${rmfSkey},
         ${rec_resource_id},
         ${geometryTypeCode === 'P' ? null : sectionId},
-        ${0},
-        ${randomUUID()},
+        ${amendmentId},
+        ${options?.currentInd ?? 'N'},
+        ${mapFeatureGuid},
+        ${options?.retirementDate ?? null},
+        ${submitted_by || null},
         ${submitted_by || null},
         ${'PND'}
       )
@@ -998,140 +1002,14 @@ export class GeospatialService {
         feature_perimeter
       )
       SELECT
-        ${rmfSkey},
-        normalized.geometry_type_code,
-        normalized.geom_3005,
-        CASE
-          WHEN normalized.geometry_type_code = 'P'
-            THEN COALESCE(
-              normalized.source_area_ha,
-              ROUND((public.ST_Area(normalized.geom_3005) / 10000)::numeric, 4)
-            )
-          WHEN normalized.geometry_type_code = 'L'
-            THEN CASE
-                   WHEN normalized.source_right_of_way_m IS NOT NULL AND normalized.length_km IS NOT NULL
-                     THEN ROUND((normalized.length_km * normalized.source_right_of_way_m / 10)::numeric, 4)
-                   ELSE NULL
-                 END
-          ELSE NULL
-        END,
-        COALESCE(
-          normalized.length_km,
-          CASE
-            WHEN normalized.geometry_type_code = 'L'
-              THEN ROUND((public.ST_Length(normalized.geom_3005) / 1000)::numeric, 4)
-            ELSE NULL
-          END
-        ),
-        CASE
-          WHEN normalized.geometry_type_code = 'P'
-            THEN COALESCE(
-              normalized.source_perimeter_km,
-              ROUND((public.ST_Perimeter(normalized.geom_3005) / 1000)::numeric, 4)
-            )
-          ELSE NULL
-        END
-      FROM (
-        SELECT
-          CAST(${geometryTypeCode} AS varchar(1)) AS geometry_type_code,
-          ${geometry} AS geom_3005,
-          CAST(${sourceMetrics?.areaHa ?? null} AS numeric) AS source_area_ha,
-          CAST(${sourceMetrics?.lengthKm ?? null} AS numeric) AS length_km,
-          CAST(${sourceMetrics?.perimeterKm ?? null} AS numeric) AS source_perimeter_km,
-          CAST(${sourceMetrics?.rightOfWayM ?? null} AS numeric) AS source_right_of_way_m
-      ) AS normalized
-    `);
-  }
-
-  private async updateMapFeatureAndGeometry(
-    rmfSkey: number,
-    amendment_id: number | null,
-    submitted_by: string | null,
-    geometryTypeCode: 'P' | 'L',
-    geometryEntry: Record<string, unknown>,
-    sourceMetrics: FlatGeometryEntry['sourceMetrics'] | undefined,
-    tx: Prisma.TransactionClient,
-  ): Promise<void> {
-    await tx.$executeRaw(Prisma.sql`
-      UPDATE rst.recreation_map_feature
-      SET
-        amendment_id =  ${(amendment_id ?? 0) + 1},
-        amend_status_date = now(),
-        recreation_map_feature_guid = ${randomUUID()},
-        retirement_date = null,
-        updated_by = ${submitted_by || null},
-        amend_status_code = ${'PND'}
-      WHERE rmf_skey = ${rmfSkey}
-    `);
-
-    const geometry = Prisma.sql`
-      public.ST_SetSRID(
-        public.ST_GeomFromGeoJSON(${JSON.stringify(geometryEntry)}),
-        3005
-      )
-    `;
-
-    await tx.$executeRaw(Prisma.sql`
-        UPDATE rst.recreation_map_feature_geom
-        SET
-          geometry_type_code = normalized.geometry_type_code,
-          geometry           = normalized.geom_3005,
-          feature_area       = CASE
-                                WHEN normalized.geometry_type_code = 'P'
-                                  THEN COALESCE(
-                                    normalized.source_area_ha,
-                                    ROUND((public.ST_Area(normalized.geom_3005) / 10000)::numeric, 4)
-                                  )
-                                WHEN normalized.geometry_type_code = 'L'
-                                  THEN CASE
-                                         WHEN normalized.source_right_of_way_m IS NOT NULL AND normalized.length_km IS NOT NULL
-                                           THEN ROUND((normalized.length_km * normalized.source_right_of_way_m / 10)::numeric, 4)
-                                         ELSE NULL
-                                       END
-                                ELSE NULL
-                              END,
-          feature_length     = COALESCE(
-                                normalized.length_km,
-                                CASE
-                                  WHEN normalized.geometry_type_code = 'L'
-                                    THEN ROUND((public.ST_Length(normalized.geom_3005) / 1000)::numeric, 4)
-                                  ELSE NULL
-                                END
-                              ),
-          feature_perimeter  = CASE
-                                WHEN normalized.geometry_type_code = 'P'
-                                  THEN COALESCE(
-                                    normalized.source_perimeter_km,
-                                    ROUND((public.ST_Perimeter(normalized.geom_3005) / 1000)::numeric, 4)
-                                  )
-                                ELSE NULL
-                              END
-        FROM (
-          SELECT
-            CAST(${geometryTypeCode} AS varchar(1)) AS geometry_type_code,
-            ${geometry} AS geom_3005,
-            CAST(${sourceMetrics?.areaHa ?? null} AS numeric) AS source_area_ha,
-            CAST(${sourceMetrics?.lengthKm ?? null} AS numeric) AS length_km,
-            CAST(${sourceMetrics?.perimeterKm ?? null} AS numeric) AS source_perimeter_km,
-            CAST(${sourceMetrics?.rightOfWayM ?? null} AS numeric) AS source_right_of_way_m
-        ) AS normalized
-        WHERE rmf_skey = ${rmfSkey}
-      `);
-  }
-
-  private async retireFeature(
-    rmfSkey: number,
-    submitted_by: string | null,
-    tx: Prisma.TransactionClient,
-  ): Promise<void> {
-    await tx.$executeRaw(Prisma.sql`
-      UPDATE rst.recreation_map_feature
-      SET
-        retirement_date = now(),
-        recreation_map_feature_guid = ${randomUUID()},
-        updated_by = ${submitted_by || null},
-        amend_status_code = ${'PND'}
-      WHERE rmf_skey = ${rmfSkey}
+        ${targetRmfSkey},
+        rmfg.geometry_type_code,
+        rmfg.geometry,
+        rmfg.feature_area,
+        rmfg.feature_length,
+        rmfg.feature_perimeter
+      FROM rst.recreation_map_feature_geom rmfg
+      WHERE rmfg.rmf_skey = ${sourceRmfSkey}
     `);
   }
 
@@ -1346,9 +1224,12 @@ export class GeospatialService {
     >(
       Prisma.sql`
       SELECT
-        rmf.section_id,
-        rmf.recreation_map_feature_guid,
-        rr.recreation_resource_type,
+        rssmf.section_id,
+        rssmf.purpose_code,
+        rssmf.map_feature_guid,
+        rssmf.feature_record_guid,
+        rssmf.feature_business_identifier,
+        rssmf.recreation_resource_type,
         rrtc.description AS recreation_resource_type_description,
         rmfg.geometry_type_code,
         public.ST_AsGeoJSON(
@@ -1363,13 +1244,12 @@ export class GeospatialService {
         ON rmf.rmf_skey = rssmf.rmf_skey
       INNER JOIN rst.recreation_map_feature_geom rmfg
         ON rmfg.rmf_skey = rmf.rmf_skey
-      INNER JOIN rst.recreation_resource rr
-        ON rr.rec_resource_id = rmf.rec_resource_id
       LEFT JOIN rst.recreation_resource_type_code rrtc
-        ON rrtc.rec_resource_type_code = rr.recreation_resource_type
-      WHERE rmf.rec_resource_id = ${recResourceId}
-        AND rmf.section_id IN (${Prisma.join(sectionIds)})
-    `);
+        ON rrtc.rec_resource_type_code = rssmf.recreation_resource_type
+      WHERE rssmf.application_guid = ${applicationGuid}::uuid
+      ORDER BY rssmf.rssmf_skey
+    `,
+    );
 
     if (!featureRows.length) {
       return [];
@@ -1838,12 +1718,6 @@ export class GeospatialService {
 
     await this.prisma.$transaction(
       async (tx) => {
-        await tx.recreation_resource.update({
-          where: { rec_resource_id },
-          data: {
-            recreation_resource_type: payload.recreation_type_code || null,
-          },
-        });
         await tx.$executeRawUnsafe(
           "SELECT pg_advisory_xact_lock(hashtext('rst.recreation_map_feature'))",
         );
@@ -1904,23 +1778,11 @@ export class GeospatialService {
         const hasCurrentRows = hasActiveMapFeatureRows.length > 0;
 
         for (const entry of flattenedNewEntries) {
-          if (entry.geometryTypeCode === 'L') {
-            const existingLinear = existingLinearsBySection.get(
-              entry.sectionId,
-            );
-            if (existingLinear) {
-              await this.updateMapFeatureAndGeometry(
-                existingLinear.rmf_skey,
-                existingLinear.amendment_id,
-                payload.submitted_by || null,
-                entry.geometryTypeCode,
-                entry.geometry,
-                entry.sourceMetrics,
-                tx,
-              );
-              continue;
-            }
-          }
+          await this.resolveCurrentMapFeatureForEntry(
+            tx,
+            rec_resource_id,
+            entry,
+          );
 
           const inserted = await this.insertMapFeatureAndGeometry(
             nextSkey(),
@@ -1959,9 +1821,10 @@ export class GeospatialService {
               `No current map feature found for amendment on rec_resource_id ${rec_resource_id}, section_id ${entry.sectionId}.`,
             );
           } else {
-            await this.updateMapFeatureAndGeometry(
-              rmf_skey,
-              amendment_id,
+            const inserted = await this.insertMapFeatureAndGeometry(
+              nextSkey(),
+              rec_resource_id,
+              entry.sectionId,
               payload.submitted_by || null,
               entry.geometryTypeCode,
               entry.geometry,
@@ -2000,7 +1863,6 @@ export class GeospatialService {
               nextSkey(),
               rec_resource_id,
               entry.sectionId,
-              payload.recreation_type_code || null,
               payload.submitted_by || null,
               entry.geometryTypeCode,
               entry.geometry,
@@ -2151,7 +2013,6 @@ export class GeospatialService {
             data: {
               rec_resource_id,
               name: payload.rec_resource_name || null,
-              recreation_resource_type: payload.recreation_type_code || null,
               district_code: payload.recreation_district_code || null,
               rec_status_code: 'PE',
               created_by: payload.submitted_by || null,
@@ -2161,6 +2022,7 @@ export class GeospatialService {
           const resourcePatch: {
             district_code?: string;
             name?: string;
+            recreation_resource_type?: string;
           } = {};
 
           if (
@@ -2172,6 +2034,11 @@ export class GeospatialService {
 
           if (payload.rec_resource_name?.trim()) {
             resourcePatch.name = payload.rec_resource_name.trim();
+          }
+
+          if (payload.recreation_type_code) {
+            resourcePatch.recreation_resource_type =
+              payload.recreation_type_code.trim();
           }
 
           if (Object.keys(resourcePatch).length) {
