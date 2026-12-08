@@ -1263,6 +1263,51 @@ describe('GeospatialService', () => {
 
       expect(normalized[0]?.sourceMetrics?.lengthKm).toBe(2);
       expect(normalized[0]?.sourceMetrics?.rightOfWayM).toBe(20);
+      expect(normalized[0]?.sourceMetrics?.areaHa).toBe(4);
+    });
+
+    it('does not map polygon FEATURE_LE into stored line length metrics', () => {
+      const normalized = (service as any).flattenFeatures([
+        {
+          section_id: 'Poly-1',
+          geometry: {
+            type: 'Polygon',
+            coordinates: [
+              [
+                [0, 0],
+                [1, 0],
+                [1, 1],
+                [0, 1],
+                [0, 0],
+              ],
+            ],
+          },
+          properties: {
+            FEATURE_AR: 10000,
+            FEATURE_PE: 4,
+            FEATURE_LE: 999,
+          },
+        },
+      ]);
+
+      expect(normalized[0]?.sourceMetrics?.areaHa).toBe(10000);
+      expect(normalized[0]?.sourceMetrics?.perimeterKm).toBe(4);
+      expect(normalized[0]?.sourceMetrics?.lengthKm).toBeNull();
+    });
+
+    it('builds feature metric SQL using spatial right-of-way only for line area derivation', () => {
+      const metricSql = (service as any).buildFeatureMetricColumnsSql();
+      const sqlText = Array.isArray((metricSql as any)?.strings)
+        ? (metricSql as any).strings.join(' ')
+        : String(metricSql);
+
+      expect(sqlText).toContain('normalized.source_area_ha');
+      expect(sqlText).toContain('normalized.source_right_of_way_m IS NOT NULL');
+      expect(sqlText).not.toContain('normalized.resource_right_of_way_m');
+      expect(sqlText).not.toContain('0::numeric');
+      expect(sqlText).toContain(
+        'public.ST_Length(normalized.geom_3005) / 1000',
+      );
     });
 
     it('keeps FEATURE__1 when it does not mirror the line length value', () => {
