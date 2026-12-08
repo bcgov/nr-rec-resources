@@ -4,11 +4,16 @@ export enum MetricNames {
   RESPONSE_CODE_COUNT = 'ResponseCodeCount',
   ERROR_COUNT = 'ErrorCount',
   REQUEST_FAILURE_COUNT = 'RequestFailureCount',
+  EXTERNAL_REQUEST_COUNT = 'ExternalRequestCount',
+  EXTERNAL_REQUEST_LATENCY = 'ExternalRequestLatency',
+  EXTERNAL_ERROR_COUNT = 'ExternalErrorCount',
 }
 
 export enum ErrorTypes {
   SERVER = 'ServerError',
   CLIENT = 'ClientError',
+  TIMEOUT = 'Timeout',
+  NETWORK = 'NetworkError',
 }
 
 export enum MetricDimensions {
@@ -17,6 +22,7 @@ export enum MetricDimensions {
   STATUS_CODE = 'StatusCode',
   ERROR_TYPE = 'ErrorType',
   ROUTE = 'Route',
+  INTEGRATION = 'Integration',
 }
 
 export const ENV_VARS = {

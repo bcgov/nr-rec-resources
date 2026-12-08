@@ -111,6 +111,78 @@ export class ApiMetricsService {
   }
 
   /**
+   * Datums for one call we made to an external system.
+   *
+   * Each metric goes out twice: per Integration + Operation for dashboards,
+   * and per Integration alone so alarms can watch a whole system.
+   */
+  buildExternalCallDatums(
+    integration: string,
+    operation: string,
+    latencyMs: number,
+    errorType?: ErrorTypes,
+  ): MetricDatum[] {
+    const timestamp = new Date();
+    const integrationDimension = {
+      Name: MetricDimensions.INTEGRATION,
+      Value: integration,
+    };
+    const operationDimensions = [
+      integrationDimension,
+      { Name: MetricDimensions.OPERATION, Value: operation },
+    ];
+
+    const datums: MetricDatum[] = [
+      {
+        MetricName: MetricNames.EXTERNAL_REQUEST_COUNT,
+        Value: 1,
+        Unit: StandardUnit.Count,
+        Timestamp: timestamp,
+        Dimensions: operationDimensions,
+      },
+      {
+        MetricName: MetricNames.EXTERNAL_REQUEST_COUNT,
+        Value: 1,
+        Unit: StandardUnit.Count,
+        Timestamp: timestamp,
+        Dimensions: [integrationDimension],
+      },
+      {
+        MetricName: MetricNames.EXTERNAL_REQUEST_LATENCY,
+        Value: latencyMs,
+        Unit: StandardUnit.Milliseconds,
+        Timestamp: timestamp,
+        Dimensions: operationDimensions,
+      },
+    ];
+
+    if (errorType) {
+      const errorTypeDimension = {
+        Name: MetricDimensions.ERROR_TYPE,
+        Value: errorType,
+      };
+      datums.push(
+        {
+          MetricName: MetricNames.EXTERNAL_ERROR_COUNT,
+          Value: 1,
+          Unit: StandardUnit.Count,
+          Timestamp: timestamp,
+          Dimensions: [...operationDimensions, errorTypeDimension],
+        },
+        {
+          MetricName: MetricNames.EXTERNAL_ERROR_COUNT,
+          Value: 1,
+          Unit: StandardUnit.Count,
+          Timestamp: timestamp,
+          Dimensions: [integrationDimension, errorTypeDimension],
+        },
+      );
+    }
+
+    return datums;
+  }
+
+  /**
    * Datums for a failed request on a route, recorded outside the Nest
    * enhancer pipeline.
    *

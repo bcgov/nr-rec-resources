@@ -1,8 +1,10 @@
 # CloudWatch Dashboard
 locals {
-  region  = "ca-central-1"
-  period  = 300
-  is_prod = contains(["prod", "production"], lower(var.app_env))
+  region    = "ca-central-1"
+  period    = 300
+  is_prod   = contains(["prod", "production"], lower(var.app_env))
+  is_admin  = var.app == "admin"
+  is_public = var.app == "public"
 
 
   public_operations_with_latency = {
@@ -31,7 +33,6 @@ locals {
     createRecreationResourceMapFeatures    = local.is_prod ? 3000 : 5000
     createOrGetExhibitAByApplicationGuid   = local.is_prod ? 2500 : 4000
     updateSpatialSubmissionStatusFromSncsc = local.is_prod ? 1500 : 3000
-    getSncscOauthToken                     = local.is_prod ? 1000 : 2000
   }
 
   sncsc_alarm_period             = local.is_prod ? 60 : 300
@@ -53,11 +54,6 @@ locals {
       operation = "updateSpatialSubmissionStatusFromSncsc"
       method    = "PUT"
       threshold = local.sncsc_latency_thresholds["updateSpatialSubmissionStatusFromSncsc"]
-    },
-    {
-      operation = "getSncscOauthToken"
-      method    = "POST"
-      threshold = local.sncsc_latency_thresholds["getSncscOauthToken"]
     }
   ]
 
@@ -89,7 +85,7 @@ locals {
         namespace = config.namespace
         threshold = config.latency_thresholds[op]
       }
-    ]
+    ] if api_type == var.app
   ])
 
   client_error_metrics = [
@@ -121,14 +117,81 @@ locals {
   server_error_threshold = 5
   client_error_threshold = 20
 
-  act_route = "act/advisories"
+  act_route   = "act/advisories"
+  sncsc_route = "sncsc/spatial-submissions"
+  # SNCSC calls exhibit-a too, staff can as well
+  exhibit_a_route = "exhibit-a"
+  bcgw_route      = "bcgw"
 
   # Routes covered by the request failure middleware in the admin backend.
-  # Add a route here and mount the middleware for it in app.ts, nothing else
+  # Add a route here and to INTEGRATION_ROUTES in app.ts, nothing else
   # is needed.
   integration_routes = {
-    (local.act_route) = "ACT advisories"
+    (local.act_route)       = "ACT advisories"
+    (local.sncsc_route)     = "SNCSC spatial submissions"
+    (local.exhibit_a_route) = "Exhibit A (SNCSC)"
+    (local.bcgw_route)      = "BCGW replication"
   }
+
+  # only the admin backend serves these routes
+  app_integration_routes = local.is_admin ? local.integration_routes : {}
+
+  # BCGW replication endpoints, for the inbound panels on the integrations dashboard
+  bcgw_operations = {
+    getBcgwClosuresFullyAttributed     = "GET"
+    getBcgwClosuresShort               = "GET"
+    getBcgwRecreationLines             = "GET"
+    getBcgwRecreationPolygons          = "GET"
+    getBcgwClosuresFullyAttributedPage = "GET"
+    getBcgwClosuresShortPage           = "GET"
+    getBcgwRecreationLinesPage         = "GET"
+    getBcgwRecreationPolygonsPage      = "GET"
+    runBcgwExport                      = "POST"
+  }
+
+  # Calls we make to external systems, per backend. Integration and operation
+  # names have to match what trackedFetch / trackExternalCall send.
+  external_operations = {
+    admin = {
+      SNCSC        = ["getOauthToken", "createStatusRequest", "fetchAdjudicationReport"]
+      ForestClient = ["searchClients", "findClientByClientNumber", "getClientLocations", "getClientLocation", "findClientByAcronym"]
+      ArcGIS       = ["queryBcgsMapSheets", "getMapServerLayers", "exportWebMap", "downloadMapImage"]
+    }
+    public = {
+      BCGW         = ["queryBcgwLayer"]
+      ForestClient = ["findClientByClientNumber"]
+    }
+  }
+  app_external_operations = local.external_operations[var.app]
+  app_namespace           = local.api_configs[var.app].namespace
+
+  external_error_types = ["ClientError", "ServerError", "Timeout", "NetworkError"]
+  # client errors are usually our bug and show on the dashboard, the alarm is
+  # for the other side being down
+  external_alarm_error_types = ["ServerError", "Timeout", "NetworkError"]
+  external_error_threshold   = 5
+
+  log_group = "/ecs/${var.app_name}/api"
+
+  # integrations dashboard layout: 7 rows per external system, then the BCGW
+  # inbound section (admin only), then the failures table
+  integration_rows = [
+    for idx, name in sort(keys(local.app_external_operations)) : {
+      name       = name
+      operations = local.app_external_operations[name]
+      y          = 6 + idx * 7
+    }
+  ]
+  bcgw_section_y     = 6 + length(local.integration_rows) * 7
+  integration_logs_y = local.bcgw_section_y + (local.is_admin ? 7 : 0)
+
+  external_failures_query = join(" | ", [
+    "SOURCE '${local.log_group}'",
+    "fields @timestamp, integration, operation, status, errorType, durationMs, errorMessage, responseExcerpt, requestId",
+    "filter logType = 'external_call' and outcome = 'failure'",
+    "sort @timestamp desc",
+    "limit 50",
+  ])
 
   # ACT endpoints and the method each answers on, for the latency dimension
   act_operations = {
@@ -139,7 +202,10 @@ locals {
   }
 
   # CloudWatch matches dimension values exactly, so these have to be listed
-  act_failure_status_codes = ["400", "401", "403", "404", "500"]
+  act_failure_status_codes = ["400", "401", "403", "404", "409", "422", "500", "502", "503"]
+
+  # same idea for the other integration routes
+  route_failure_status_codes = ["400", "401", "403", "404", "409", "422", "500", "502", "503"]
 
   # Period and evaluation period for alarms
   alarm_period       = 60 # 1 minute
@@ -155,7 +221,9 @@ locals {
 }
 
 # Public API Dashboard
-resource "aws_cloudwatch_dashboard" "public_api_dashboard" {
+resource "aws_cloudwatch_dashboard" "public_dashboard" {
+  count = local.is_public ? 1 : 0
+
   dashboard_name = "RecreationSitesAndTrailsBC-PublicAPI-${var.app_env}"
 
   dashboard_body = jsonencode({
@@ -181,9 +249,9 @@ resource "aws_cloudwatch_dashboard" "public_api_dashboard" {
         properties = {
           title = "🔔 Alarm Status - Public API"
           alarms = concat(
-            [for key, alarm in aws_cloudwatch_metric_alarm.latency_alarms : alarm.arn if startswith(key, "public-")],
-            [for key, alarm in aws_cloudwatch_metric_alarm.server_error_rate_alarm : alarm.arn if startswith(key, "public-")],
-            [for key, alarm in aws_cloudwatch_metric_alarm.client_error_rate_alarm : alarm.arn if startswith(key, "public-")]
+            [for key, alarm in aws_cloudwatch_metric_alarm.api_latency_alarms : alarm.arn if startswith(key, "public-")],
+            [for key, alarm in aws_cloudwatch_metric_alarm.api_server_error_alarms : alarm.arn if startswith(key, "public-")],
+            [for key, alarm in aws_cloudwatch_metric_alarm.api_client_error_alarms : alarm.arn if startswith(key, "public-")]
           )
         }
       },
@@ -401,7 +469,9 @@ resource "aws_cloudwatch_dashboard" "public_api_dashboard" {
 }
 
 # Admin API Dashboard
-resource "aws_cloudwatch_dashboard" "admin_api_dashboard" {
+resource "aws_cloudwatch_dashboard" "admin_dashboard" {
+  count = local.is_admin ? 1 : 0
+
   dashboard_name = "RecreationSitesAndTrailsBC-AdminAPI-${var.app_env}"
 
   dashboard_body = jsonencode({
@@ -427,10 +497,10 @@ resource "aws_cloudwatch_dashboard" "admin_api_dashboard" {
         properties = {
           title = "🔔 Alarm Status - Admin API"
           alarms = concat(
-            [for key, alarm in aws_cloudwatch_metric_alarm.latency_alarms : alarm.arn if startswith(key, "admin-")],
-            [for key, alarm in aws_cloudwatch_metric_alarm.server_error_rate_alarm : alarm.arn if startswith(key, "admin-")],
-            [for key, alarm in aws_cloudwatch_metric_alarm.client_error_rate_alarm : alarm.arn if startswith(key, "admin-")],
-            [for alarm in aws_cloudwatch_metric_alarm.integration_request_failure_alarm : alarm.arn]
+            [for key, alarm in aws_cloudwatch_metric_alarm.api_latency_alarms : alarm.arn if startswith(key, "admin-")],
+            [for key, alarm in aws_cloudwatch_metric_alarm.api_server_error_alarms : alarm.arn if startswith(key, "admin-")],
+            [for key, alarm in aws_cloudwatch_metric_alarm.api_client_error_alarms : alarm.arn if startswith(key, "admin-")],
+            [for alarm in aws_cloudwatch_metric_alarm.integration_route_failure_alarms : alarm.arn]
           )
         }
       },
@@ -887,12 +957,14 @@ resource "aws_cloudwatch_dashboard" "admin_api_dashboard" {
   })
 }
 
-# SNCSC API Dashboard
-resource "aws_cloudwatch_dashboard" "sncsc_api_dashboard" {
+# SNCSC Integration Dashboard - admin only, everything SNCSC goes through the admin API
+resource "aws_cloudwatch_dashboard" "sncsc_dashboard" {
+  count = local.is_admin ? 1 : 0
+
   dashboard_name = "RecreationSitesAndTrailsBC-SNCSCAPI-${var.app_env}"
 
   dashboard_body = jsonencode({
-    widgets = [
+    widgets = concat([
       {
         type   = "text"
         x      = 0
@@ -900,7 +972,7 @@ resource "aws_cloudwatch_dashboard" "sncsc_api_dashboard" {
         width  = 24
         height = 2
         properties = {
-          markdown = "# Recreation Sites & Trails BC - SNCSC API Dashboard (${var.app_env})\nMonitor request volume, error rates, and latency for SNCSC integration operations."
+          markdown = "# Recreation Sites & Trails BC - SNCSC Integration Dashboard (${var.app_env})\nBoth directions: SNCSC calling RST (status updates, Exhibit A) and RST calling SNCSC (token, status requests, adjudication reports).\n_All metrics are shown in 5-minute intervals._"
         }
       },
       {
@@ -910,27 +982,42 @@ resource "aws_cloudwatch_dashboard" "sncsc_api_dashboard" {
         width  = 24
         height = 6
         properties = {
-          title = "Alarm Status - SNCSC API"
+          title = "🔔 Alarm Status - SNCSC Integration"
           alarms = concat(
-            [for _, alarm in aws_cloudwatch_metric_alarm.sncsc_latency_alarms : alarm.arn],
-            [for _, alarm in aws_cloudwatch_metric_alarm.sncsc_server_error_rate_alarm : alarm.arn],
-            [for _, alarm in aws_cloudwatch_metric_alarm.sncsc_client_error_rate_alarm : alarm.arn]
+            [for _, alarm in aws_cloudwatch_metric_alarm.sncsc_inbound_latency_alarms : alarm.arn],
+            [for _, alarm in aws_cloudwatch_metric_alarm.sncsc_inbound_server_error_alarms : alarm.arn],
+            [for _, alarm in aws_cloudwatch_metric_alarm.sncsc_inbound_client_error_alarms : alarm.arn],
+            [for route in [local.sncsc_route, local.exhibit_a_route] : aws_cloudwatch_metric_alarm.integration_route_failure_alarms[route].arn],
+            [aws_cloudwatch_metric_alarm.external_error_alarms["SNCSC"].arn]
           )
+        }
+      },
+
+      # Inbound
+      {
+        type   = "text"
+        x      = 0
+        y      = 8
+        width  = 24
+        height = 2
+        properties = {
+          markdown = "## ⬅️ Inbound - Requests reaching RST\n`createRecreationResourceMapFeatures` is called by staff, it's here because it sends the SNCSC status request."
         }
       },
       {
         type   = "metric"
         x      = 0
-        y      = 8
+        y      = 10
         width  = 24
         height = 6
         properties = {
-          title   = "SNCSC API Request Volume by Operation (5 min)"
+          title   = "📊 Inbound Request Volume by Operation (5 min)"
           region  = local.region
           stat    = "Sum"
           period  = local.period
           view    = "timeSeries"
           stacked = false
+          yAxis   = { left = { label = "Count" } }
           metrics = [
             for op in local.sncsc_operations :
             [local.api_configs.admin.namespace, "RequestCount", "Operation", op.operation]
@@ -940,51 +1027,93 @@ resource "aws_cloudwatch_dashboard" "sncsc_api_dashboard" {
       {
         type   = "metric"
         x      = 0
-        y      = 14
+        y      = 16
         width  = 12
         height = 6
         properties = {
-          title   = "SNCSC API Client Errors (4xx)"
+          title   = "⚠️ Inbound Client Errors (4xx)"
           region  = local.region
           stat    = "Sum"
           period  = local.period
           view    = "timeSeries"
           stacked = false
+          yAxis   = { left = { label = "Count" } }
           metrics = [
             for op in local.sncsc_operations :
             [local.api_configs.admin.namespace, "ErrorCount", "Operation", op.operation, "ErrorType", "ClientError"]
           ]
-          yAxis = { left = { label = "Count" } }
         }
       },
       {
         type   = "metric"
         x      = 12
-        y      = 14
+        y      = 16
         width  = 12
         height = 6
         properties = {
-          title   = "SNCSC API Server Errors (5xx)"
+          title   = "🚨 Inbound Server Errors (5xx)"
           region  = local.region
           stat    = "Sum"
           period  = local.period
           view    = "timeSeries"
           stacked = false
+          yAxis   = { left = { label = "Count" } }
           metrics = [
             for op in local.sncsc_operations :
             [local.api_configs.admin.namespace, "ErrorCount", "Operation", op.operation, "ErrorType", "ServerError"]
           ]
-          yAxis = { left = { label = "Count" } }
         }
       },
       {
         type   = "metric"
         x      = 0
-        y      = 20
+        y      = 22
+        width  = 12
+        height = 6
+        properties = {
+          title   = "🚨 Inbound Failures by Route (incl. 401 / 403)"
+          region  = local.region
+          stat    = "Sum"
+          period  = local.period
+          view    = "timeSeries"
+          stacked = false
+          yAxis   = { left = { label = "Count" } }
+          metrics = [
+            for route in [local.sncsc_route, local.exhibit_a_route] :
+            [local.api_configs.admin.namespace, "RequestFailureCount", "Route", route, { label = route }]
+          ]
+        }
+      },
+      {
+        type   = "metric"
+        x      = 12
+        y      = 22
+        width  = 12
+        height = 6
+        properties = {
+          title   = "🚨 Inbound Failures by Status Code"
+          region  = local.region
+          stat    = "Sum"
+          period  = local.period
+          view    = "timeSeries"
+          stacked = false
+          yAxis   = { left = { label = "Count" } }
+          metrics = flatten([
+            for route in [local.sncsc_route, local.exhibit_a_route] : [
+              for status in local.route_failure_status_codes :
+              [local.api_configs.admin.namespace, "RequestFailureCount", "Route", route, "StatusCode", status, { label = "${route} ${status}" }]
+            ]
+          ])
+        }
+      },
+      {
+        type   = "metric"
+        x      = 0
+        y      = 28
         width  = 24
         height = 6
         properties = {
-          title  = "SNCSC API Latency Overview (TM95/TM99)"
+          title  = "⏱️ Inbound Latency Overview (TM95/TM99)"
           region = local.region
           period = local.period
           view   = "timeSeries"
@@ -1001,111 +1130,129 @@ resource "aws_cloudwatch_dashboard" "sncsc_api_dashboard" {
           )
         }
       },
-      {
-        type   = "metric"
-        x      = 0
-        y      = 26
-        width  = 12
-        height = 6
-        properties = {
-          title  = "createOrGetExhibitAByApplicationGuid Latency (TM99)"
-          region = local.region
-          period = local.period
-          view   = "timeSeries"
-          yAxis  = { left = { label = "Milliseconds" } }
-          metrics = [
-            [local.api_configs.admin.namespace, "RequestLatency", "Operation", "createOrGetExhibitAByApplicationGuid", "Method", "POST", { stat = "tm99" }]
-          ]
-          annotations = {
-            horizontal = [
-              {
-                value = local.sncsc_operations_map["createOrGetExhibitAByApplicationGuid"].threshold
-                label = "Threshold: ${local.sncsc_operations_map["createOrGetExhibitAByApplicationGuid"].threshold}ms"
-                color = "#FF9900"
-              }
+      ],
+
+      # one latency widget per inbound operation, with its alarm threshold
+      [
+        for idx, op in local.sncsc_operations : {
+          type   = "metric"
+          x      = idx * 8
+          y      = 34
+          width  = 8
+          height = 6
+          properties = {
+            title  = "${op.operation} Latency (TM99)"
+            region = local.region
+            period = local.period
+            view   = "timeSeries"
+            yAxis  = { left = { label = "Milliseconds" } }
+            metrics = [
+              [local.api_configs.admin.namespace, "RequestLatency", "Operation", op.operation, "Method", op.method, { stat = "tm99" }]
             ]
+            annotations = {
+              horizontal = [
+                {
+                  value = op.threshold
+                  label = "Threshold: ${op.threshold}ms"
+                  color = "#FF9900"
+                }
+              ]
+            }
           }
         }
-      },
-      {
-        type   = "metric"
-        x      = 12
-        y      = 26
-        width  = 12
-        height = 6
-        properties = {
-          title  = "updateSpatialSubmissionStatusFromSncsc Latency (TM99)"
-          region = local.region
-          period = local.period
-          view   = "timeSeries"
-          yAxis  = { left = { label = "Milliseconds" } }
-          metrics = [
-            [local.api_configs.admin.namespace, "RequestLatency", "Operation", "updateSpatialSubmissionStatusFromSncsc", "Method", "PUT", { stat = "tm99" }]
-          ]
-          annotations = {
-            horizontal = [
-              {
-                value = local.sncsc_operations_map["updateSpatialSubmissionStatusFromSncsc"].threshold
-                label = "Threshold: ${local.sncsc_operations_map["updateSpatialSubmissionStatusFromSncsc"].threshold}ms"
-                color = "#FF9900"
-              }
+      ],
+
+      # Outbound
+      [
+        {
+          type   = "text"
+          x      = 0
+          y      = 40
+          width  = 24
+          height = 2
+          properties = {
+            markdown = "## ➡️ Outbound - RST calling SNCSC\nEvery token attempt is counted, so a few token client errors next to a successful status request just means a fallback auth style was used."
+          }
+        },
+        {
+          type   = "metric"
+          x      = 0
+          y      = 42
+          width  = 8
+          height = 6
+          properties = {
+            title   = "📊 Outbound Volume by Operation"
+            region  = local.region
+            stat    = "Sum"
+            period  = local.period
+            view    = "timeSeries"
+            stacked = false
+            yAxis   = { left = { label = "Count" } }
+            metrics = [
+              for op in local.external_operations.admin.SNCSC :
+              [local.api_configs.admin.namespace, "ExternalRequestCount", "Integration", "SNCSC", "Operation", op]
             ]
           }
-        }
-      },
-      {
-        type   = "metric"
-        x      = 0
-        y      = 32
-        width  = 12
-        height = 6
-        properties = {
-          title  = "createRecreationResourceMapFeatures Latency (TM99)"
-          region = local.region
-          period = local.period
-          view   = "timeSeries"
-          yAxis  = { left = { label = "Milliseconds" } }
-          metrics = [
-            [local.api_configs.admin.namespace, "RequestLatency", "Operation", "createRecreationResourceMapFeatures", "Method", "POST", { stat = "tm99" }]
-          ]
-          annotations = {
-            horizontal = [
-              {
-                value = local.sncsc_operations_map["createRecreationResourceMapFeatures"].threshold
-                label = "Threshold: ${local.sncsc_operations_map["createRecreationResourceMapFeatures"].threshold}ms"
-                color = "#FF9900"
-              }
+        },
+        {
+          type   = "metric"
+          x      = 8
+          y      = 42
+          width  = 8
+          height = 6
+          properties = {
+            title   = "🚨 Outbound Errors by Type"
+            region  = local.region
+            stat    = "Sum"
+            period  = local.period
+            view    = "timeSeries"
+            stacked = false
+            yAxis   = { left = { label = "Count" } }
+            metrics = [
+              for error_type in local.external_error_types :
+              [local.api_configs.admin.namespace, "ExternalErrorCount", "Integration", "SNCSC", "ErrorType", error_type, { label = error_type }]
             ]
           }
-        }
-      },
-      {
-        type   = "metric"
-        x      = 12
-        y      = 32
-        width  = 12
-        height = 6
-        properties = {
-          title  = "getSncscOauthToken Latency (TM99)"
-          region = local.region
-          period = local.period
-          view   = "timeSeries"
-          yAxis  = { left = { label = "Milliseconds" } }
-          metrics = [
-            [local.api_configs.admin.namespace, "RequestLatency", "Operation", "getSncscOauthToken", "Method", "POST", { stat = "tm99" }]
-          ]
-          annotations = {
-            horizontal = [
-              {
-                value = local.sncsc_operations_map["getSncscOauthToken"].threshold
-                label = "Threshold: ${local.sncsc_operations_map["getSncscOauthToken"].threshold}ms"
-                color = "#FF9900"
-              }
+        },
+        {
+          type   = "metric"
+          x      = 16
+          y      = 42
+          width  = 8
+          height = 6
+          properties = {
+            title  = "⏱️ Outbound Latency by Operation (TM99)"
+            region = local.region
+            period = local.period
+            view   = "timeSeries"
+            yAxis  = { left = { label = "Milliseconds" } }
+            metrics = [
+              for op in local.external_operations.admin.SNCSC :
+              [local.api_configs.admin.namespace, "ExternalRequestLatency", "Integration", "SNCSC", "Operation", op, { stat = "tm99" }]
             ]
           }
+        },
+        {
+          type   = "log"
+          x      = 0
+          y      = 48
+          width  = 24
+          height = 8
+          properties = {
+            title  = "🔎 Recent SNCSC Failures (both directions)"
+            region = local.region
+            view   = "table"
+            query = join(" | ", [
+              "SOURCE '${local.log_group}'",
+              "fields @timestamp, logType, operation, route, status, errorType, errorMessage, responseExcerpt, clientId, requestId",
+              "filter (logType = 'external_call' and integration = 'SNCSC' and outcome = 'failure') or (logType = 'integration_request_failure' and (route = '${local.sncsc_route}' or route = '${local.exhibit_a_route}'))",
+              "sort @timestamp desc",
+              "limit 50",
+            ])
+          }
         }
-      }
-    ]
+      ]
+    )
   })
 }
 
@@ -1137,7 +1284,7 @@ resource "aws_cloudwatch_dashboard" "act_api_dashboard" {
         height = 6
         properties = {
           title  = "🔔 Alarm Status - ACT Integration"
-          alarms = [aws_cloudwatch_metric_alarm.integration_request_failure_alarm[local.act_route].arn]
+          alarms = [aws_cloudwatch_metric_alarm.integration_route_failure_alarms[local.act_route].arn]
         }
       },
 
@@ -1300,15 +1447,236 @@ resource "aws_cloudwatch_dashboard" "act_api_dashboard" {
             [local.api_configs.admin.namespace, "RequestLatency", "Operation", op, "Method", method, { stat = "tm99" }]
           ]
         }
+      },
+
+      # Why requests failed, from the route failure middleware logs
+      {
+        type   = "log"
+        x      = 0
+        y      = 38
+        width  = 24
+        height = 8
+        properties = {
+          title  = "🔎 Recent ACT Failures"
+          region = local.region
+          view   = "table"
+          query = join(" | ", [
+            "SOURCE '${local.log_group}'",
+            "fields @timestamp, method, path, status, errorMessage, requestIds.rec_resource_id, requestIds.advisory_number, clientId, requestId",
+            "filter logType = 'integration_request_failure' and route = '${local.act_route}'",
+            "sort @timestamp desc",
+            "limit 50",
+          ])
+        }
       }
     ]
   })
 }
 
+# External Integrations Dashboard - one per stack, covers every external system
+# that stack talks to
+resource "aws_cloudwatch_dashboard" "integrations_dashboard" {
+  dashboard_name = "RecreationSitesAndTrailsBC-Integrations-${local.is_admin ? "AdminAPI" : "PublicAPI"}-${var.app_env}"
+
+  dashboard_body = jsonencode({
+    widgets = concat(
+      [
+        {
+          type   = "text"
+          x      = 0
+          y      = 0
+          width  = 24
+          height = 2
+          properties = {
+            markdown = "# Recreation Sites & Trails BC - External Integrations (${var.app} API, ${var.app_env})\nCalls the ${var.app} API makes to external systems${local.is_admin ? ", plus the BCGW replication endpoints BCGW calls" : ""}. ACT and SNCSC also have their own dashboards.\n_All metrics are shown in 5-minute intervals._"
+          }
+        },
+        {
+          type   = "alarm"
+          x      = 0
+          y      = 2
+          width  = 24
+          height = 4
+          properties = {
+            title = "🔔 Alarm Status - External Integrations"
+            alarms = concat(
+              [for _, alarm in aws_cloudwatch_metric_alarm.external_error_alarms : alarm.arn],
+              [for route, alarm in aws_cloudwatch_metric_alarm.integration_route_failure_alarms : alarm.arn if route == local.bcgw_route]
+            )
+          }
+        },
+      ],
+
+      # a row per external system: header, volume, errors by type, latency
+      flatten([
+        for idx, integration in local.integration_rows : [
+          {
+            type   = "text"
+            x      = 0
+            y      = integration.y
+            width  = 24
+            height = 1
+            properties = {
+              markdown = "## ➡️ ${integration.name}"
+            }
+          },
+          {
+            type   = "metric"
+            x      = 0
+            y      = integration.y + 1
+            width  = 8
+            height = 6
+            properties = {
+              title   = "📊 ${integration.name} - Volume by Operation"
+              region  = local.region
+              stat    = "Sum"
+              period  = local.period
+              view    = "timeSeries"
+              stacked = false
+              yAxis   = { left = { label = "Count" } }
+              metrics = [
+                for op in integration.operations :
+                [local.app_namespace, "ExternalRequestCount", "Integration", integration.name, "Operation", op]
+              ]
+            }
+          },
+          {
+            type   = "metric"
+            x      = 8
+            y      = integration.y + 1
+            width  = 8
+            height = 6
+            properties = {
+              title   = "🚨 ${integration.name} - Errors by Type"
+              region  = local.region
+              stat    = "Sum"
+              period  = local.period
+              view    = "timeSeries"
+              stacked = false
+              yAxis   = { left = { label = "Count" } }
+              metrics = [
+                for error_type in local.external_error_types :
+                [local.app_namespace, "ExternalErrorCount", "Integration", integration.name, "ErrorType", error_type, { label = error_type }]
+              ]
+            }
+          },
+          {
+            type   = "metric"
+            x      = 16
+            y      = integration.y + 1
+            width  = 8
+            height = 6
+            properties = {
+              title  = "⏱️ ${integration.name} - Latency by Operation (TM99)"
+              region = local.region
+              period = local.period
+              view   = "timeSeries"
+              yAxis  = { left = { label = "Milliseconds" } }
+              metrics = [
+                for op in integration.operations :
+                [local.app_namespace, "ExternalRequestLatency", "Integration", integration.name, "Operation", op, { stat = "tm99" }]
+              ]
+            }
+          },
+        ]
+      ]),
+
+      # BCGW calls into the admin API to pull the replication layers.
+      # slice instead of a conditional, the two branches would be different tuple types
+      slice([
+        {
+          type   = "text"
+          x      = 0
+          y      = local.bcgw_section_y
+          width  = 24
+          height = 1
+          properties = {
+            markdown = "## ⬅️ BCGW replication (inbound)"
+          }
+        },
+        {
+          type   = "metric"
+          x      = 0
+          y      = local.bcgw_section_y + 1
+          width  = 8
+          height = 6
+          properties = {
+            title   = "📊 BCGW - Request Volume by Endpoint"
+            region  = local.region
+            stat    = "Sum"
+            period  = local.period
+            view    = "timeSeries"
+            stacked = false
+            yAxis   = { left = { label = "Count" } }
+            metrics = [
+              for op in keys(local.bcgw_operations) :
+              [local.api_configs.admin.namespace, "RequestCount", "Operation", op]
+            ]
+          }
+        },
+        {
+          type   = "metric"
+          x      = 8
+          y      = local.bcgw_section_y + 1
+          width  = 8
+          height = 6
+          properties = {
+            title   = "🚨 BCGW - Failures by Status Code (incl. 401 / 403)"
+            region  = local.region
+            stat    = "Sum"
+            period  = local.period
+            view    = "timeSeries"
+            stacked = false
+            yAxis   = { left = { label = "Count" } }
+            metrics = [
+              for status in local.route_failure_status_codes :
+              [local.api_configs.admin.namespace, "RequestFailureCount", "Route", local.bcgw_route, "StatusCode", status, { label = "HTTP ${status}" }]
+            ]
+          }
+        },
+        {
+          type   = "metric"
+          x      = 16
+          y      = local.bcgw_section_y + 1
+          width  = 8
+          height = 6
+          properties = {
+            title  = "⏱️ BCGW - Latency by Endpoint (TM99)"
+            region = local.region
+            period = local.period
+            view   = "timeSeries"
+            yAxis  = { left = { label = "Milliseconds" } }
+            metrics = [
+              for op, method in local.bcgw_operations :
+              [local.api_configs.admin.namespace, "RequestLatency", "Operation", op, "Method", method, { stat = "tm99" }]
+            ]
+          }
+        },
+      ], 0, local.is_admin ? 4 : 0),
+
+      [
+        {
+          type   = "log"
+          x      = 0
+          y      = local.integration_logs_y
+          width  = 24
+          height = 8
+          properties = {
+            title  = "🔎 Recent External Call Failures"
+            region = local.region
+            view   = "table"
+            query  = local.external_failures_query
+          }
+        }
+      ]
+    )
+  })
+}
+
 # CloudWatch Alarms
 
-# Latency alarms for all operations across both APIs
-resource "aws_cloudwatch_metric_alarm" "latency_alarms" {
+# Latency alarms for every operation of this stack's API
+resource "aws_cloudwatch_metric_alarm" "api_latency_alarms" {
   for_each = {
     for op_config in local.all_operations :
     "${op_config.api_type}-${op_config.operation}" => op_config
@@ -1338,7 +1706,7 @@ resource "aws_cloudwatch_metric_alarm" "latency_alarms" {
 }
 
 # Alarm for Server Errors (5xx) across all operations
-resource "aws_cloudwatch_metric_alarm" "server_error_rate_alarm" {
+resource "aws_cloudwatch_metric_alarm" "api_server_error_alarms" {
   for_each = {
     for op_config in local.all_operations :
     "${op_config.api_type}-${op_config.operation}" => op_config
@@ -1367,7 +1735,7 @@ resource "aws_cloudwatch_metric_alarm" "server_error_rate_alarm" {
 }
 
 # Alarm for Client Errors (4xx) across all operations
-resource "aws_cloudwatch_metric_alarm" "client_error_rate_alarm" {
+resource "aws_cloudwatch_metric_alarm" "api_client_error_alarms" {
   for_each = {
     for op_config in local.all_operations :
     "${op_config.api_type}-${op_config.operation}" => op_config
@@ -1395,9 +1763,9 @@ resource "aws_cloudwatch_metric_alarm" "client_error_rate_alarm" {
   })
 }
 
-# SNCSC-specific alarms (method-aware)
-resource "aws_cloudwatch_metric_alarm" "sncsc_latency_alarms" {
-  for_each = local.sncsc_operations_map
+# SNCSC inbound alarms (method-aware), admin only
+resource "aws_cloudwatch_metric_alarm" "sncsc_inbound_latency_alarms" {
+  for_each = local.is_admin ? local.sncsc_operations_map : {}
 
   alarm_name          = "[${var.app_env}] High-Latency-Alarm-sncsc-${each.key}"
   comparison_operator = "GreaterThanThreshold"
@@ -1422,8 +1790,8 @@ resource "aws_cloudwatch_metric_alarm" "sncsc_latency_alarms" {
   })
 }
 
-resource "aws_cloudwatch_metric_alarm" "sncsc_server_error_rate_alarm" {
-  for_each = local.sncsc_operations_map
+resource "aws_cloudwatch_metric_alarm" "sncsc_inbound_server_error_alarms" {
+  for_each = local.is_admin ? local.sncsc_operations_map : {}
 
   alarm_name          = "[${var.app_env}] High-Server-Error-Rate-Alarm-sncsc-${each.key}"
   comparison_operator = "GreaterThanThreshold"
@@ -1447,8 +1815,8 @@ resource "aws_cloudwatch_metric_alarm" "sncsc_server_error_rate_alarm" {
   })
 }
 
-resource "aws_cloudwatch_metric_alarm" "sncsc_client_error_rate_alarm" {
-  for_each = local.sncsc_operations_map
+resource "aws_cloudwatch_metric_alarm" "sncsc_inbound_client_error_alarms" {
+  for_each = local.is_admin ? local.sncsc_operations_map : {}
 
   alarm_name          = "[${var.app_env}] High-Client-Error-Rate-Alarm-sncsc-${each.key}"
   comparison_operator = "GreaterThanThreshold"
@@ -1476,8 +1844,8 @@ resource "aws_cloudwatch_metric_alarm" "sncsc_client_error_rate_alarm" {
 # the pipeline (auth guard, validation, handler, unmatched subpath). Backed by
 # the request failure middleware, so this also covers the 401 / 403 cases the
 # metrics interceptor never sees.
-resource "aws_cloudwatch_metric_alarm" "integration_request_failure_alarm" {
-  for_each = local.integration_routes
+resource "aws_cloudwatch_metric_alarm" "integration_route_failure_alarms" {
+  for_each = local.app_integration_routes
 
   alarm_name          = "[${var.app_env}] Integration-Request-Failure-Alarm-${each.key}"
   comparison_operator = "GreaterThanThreshold"
@@ -1499,6 +1867,50 @@ resource "aws_cloudwatch_metric_alarm" "integration_request_failure_alarm" {
 
   tags = merge(local.common_resource_tags, {
     Name = "API Monitoring Alarms - ${var.app_env}"
+  })
+}
+
+# Calls we make to an external system that failed on their side or never got
+# an answer (5xx, timeout, network). Client errors are left to the dashboards.
+resource "aws_cloudwatch_metric_alarm" "external_error_alarms" {
+  for_each = toset(keys(local.app_external_operations))
+
+  alarm_name          = "[${var.app_env}] External-Error-Alarm-${var.app}-${each.key}"
+  comparison_operator = "GreaterThanThreshold"
+  threshold           = local.external_error_threshold
+  evaluation_periods  = 1
+  datapoints_to_alarm = 1
+  alarm_description   = "Calls from the ${var.app} API to ${each.key} hit more than ${local.external_error_threshold} server errors, timeouts or network errors in 5 minutes."
+  alarm_actions       = [aws_sns_topic.alarm_topic.arn]
+  ok_actions          = [aws_sns_topic.alarm_topic.arn]
+  treat_missing_data  = "notBreaching"
+
+  metric_query {
+    id          = "upstream_errors"
+    expression  = "SUM(FILL(METRICS(), 0))"
+    label       = "${each.key} upstream errors"
+    return_data = true
+  }
+
+  dynamic "metric_query" {
+    for_each = local.external_alarm_error_types
+    content {
+      id = "m${metric_query.key}"
+      metric {
+        metric_name = "ExternalErrorCount"
+        namespace   = local.app_namespace
+        period      = local.period
+        stat        = "Sum"
+        dimensions = {
+          Integration = each.key
+          ErrorType   = metric_query.value
+        }
+      }
+    }
+  }
+
+  tags = merge(local.common_resource_tags, {
+    Name = "External Integration Alarms - ${var.app_env}"
   })
 }
 
@@ -1557,4 +1969,80 @@ resource "aws_sns_topic_subscription" "alarm_emails" {
   topic_arn = aws_sns_topic.alarm_topic.arn
   protocol  = "email"
   endpoint  = each.key
+}
+
+# These used to be created by both the public and admin stacks under the same
+# names, so each apply overwrote the other's copy. They now live at new
+# addresses, created only by the stack that owns them. Same names, so the new
+# resources take over the existing objects. destroy = false makes each stack
+# forget the old address without deleting anything.
+# Delete these blocks once every environment has applied.
+removed {
+  from = aws_cloudwatch_dashboard.public_api_dashboard
+  lifecycle {
+    destroy = false
+  }
+}
+
+removed {
+  from = aws_cloudwatch_dashboard.admin_api_dashboard
+  lifecycle {
+    destroy = false
+  }
+}
+
+removed {
+  from = aws_cloudwatch_dashboard.sncsc_api_dashboard
+  lifecycle {
+    destroy = false
+  }
+}
+
+removed {
+  from = aws_cloudwatch_metric_alarm.latency_alarms
+  lifecycle {
+    destroy = false
+  }
+}
+
+removed {
+  from = aws_cloudwatch_metric_alarm.server_error_rate_alarm
+  lifecycle {
+    destroy = false
+  }
+}
+
+removed {
+  from = aws_cloudwatch_metric_alarm.client_error_rate_alarm
+  lifecycle {
+    destroy = false
+  }
+}
+
+removed {
+  from = aws_cloudwatch_metric_alarm.sncsc_latency_alarms
+  lifecycle {
+    destroy = false
+  }
+}
+
+removed {
+  from = aws_cloudwatch_metric_alarm.sncsc_server_error_rate_alarm
+  lifecycle {
+    destroy = false
+  }
+}
+
+removed {
+  from = aws_cloudwatch_metric_alarm.sncsc_client_error_rate_alarm
+  lifecycle {
+    destroy = false
+  }
+}
+
+removed {
+  from = aws_cloudwatch_metric_alarm.integration_request_failure_alarm
+  lifecycle {
+    destroy = false
+  }
 }

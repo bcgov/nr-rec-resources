@@ -8,6 +8,10 @@ import { createHash, randomInt, randomUUID } from 'node:crypto';
 import { Prisma } from '@generated/prisma';
 import { PrismaService } from '@/prisma.service';
 import { SncscStatusRequestService } from '@/sncsc/sncsc-status-request.service';
+import {
+  ExternalIntegration,
+  trackedFetch,
+} from '@shared/api/external-call/external-call.tracker';
 import { ExhibitAService } from '@/exhibit-a/exhibit-a.service';
 import { getRecreationResourceGeospatialData } from '@prisma-generated-sql/getRecreationResourceGeospatialData';
 import { RecreationResourceGeospatialDto } from './dto/recreation-resource-geospatial.dto';
@@ -421,12 +425,17 @@ export class GeospatialService {
       f: 'json',
     });
 
-    const response = await fetch(
+    const response = await trackedFetch(
       `${BCGS_MAP_SHEET_LAYER_URL}?${params.toString()}`,
       {
         headers: {
           Accept: 'application/json',
         },
+      },
+      {
+        integration: ExternalIntegration.ARCGIS,
+        operation: 'queryBcgsMapSheets',
+        context: { spatialReference },
       },
     );
 
@@ -1116,10 +1125,14 @@ export class GeospatialService {
     acronym: string,
   ): Promise<OrgUnitClientInfo> {
     const query = new URLSearchParams({ acronym });
-    const response = await fetch(
+    const response = await trackedFetch(
       `${this.forestClientBaseUrl}/api/clients/findByAcronym?${query.toString()}`,
       {
         headers: this.forestClientHeaders,
+      },
+      {
+        integration: ExternalIntegration.FOREST_CLIENT,
+        operation: 'findClientByAcronym',
       },
     );
 
