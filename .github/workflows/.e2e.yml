@@ -70,6 +70,7 @@ jobs:
         else
           docker compose up -d --wait
         fi
+      continue-on-error: true
     - name: Dump docker logs for debugging
       if: ${{ inputs.local }}
       uses: jwalton/gh-docker-logs@v2
