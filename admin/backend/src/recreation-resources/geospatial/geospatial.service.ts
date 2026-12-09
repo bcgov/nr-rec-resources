@@ -692,10 +692,9 @@ export class GeospatialService {
       );
     }
 
-    const hasRightOfWay = Object.prototype.hasOwnProperty.call(
-      updateDto,
-      'right_of_way_m',
-    );
+    const hasRightOfWay =
+      typeof updateDto.right_of_way_m === 'number' &&
+      Number.isFinite(updateDto.right_of_way_m);
 
     if (hasRightOfWay) {
       await this.prisma.$executeRaw(Prisma.sql`
