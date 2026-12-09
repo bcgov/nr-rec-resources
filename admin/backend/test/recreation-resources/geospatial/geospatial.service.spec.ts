@@ -1784,6 +1784,21 @@ describe('GeospatialService', () => {
 
       expect(prismaMock.$executeRaw).toHaveBeenCalledTimes(1);
     });
+
+    it('does not clear right_of_way when amendment payload includes null', async () => {
+      vi.spyOn(
+        service as any,
+        'updateMapFeaturesFromValidatedFile',
+      ).mockResolvedValue(undefined);
+
+      await expect(
+        service.updateGeospatialData('REC123', {
+          right_of_way_m: null,
+        } as any),
+      ).resolves.toBeUndefined();
+
+      expect(prismaMock.$executeRaw).not.toHaveBeenCalled();
+    });
   });
 
   describe('normalizeGeometryEntry (via createMapFeaturesFromValidatedFile)', () => {

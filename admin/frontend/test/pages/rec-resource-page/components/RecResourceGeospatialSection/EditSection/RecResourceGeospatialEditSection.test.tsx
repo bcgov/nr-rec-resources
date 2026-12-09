@@ -228,9 +228,9 @@ describe('RecResourceGeospatialEditSection', () => {
     expect(controllerOnChangeByName.utm_zone).toHaveBeenCalledWith(undefined);
   });
 
-  it('renders right-of-way input for trail resource types', () => {
+  it('renders right-of-way input for linear geometry regardless of resource type', () => {
     mockRecResource = {
-      rec_resource_type_code: 'RTE',
+      rec_resource_type_code: 'SIT',
       spatial_feature_geometry: [
         JSON.stringify({
           type: 'LineString',
@@ -247,6 +247,27 @@ describe('RecResourceGeospatialEditSection', () => {
 
     expect(screen.getByText('Right-of-way width (m)')).toBeInTheDocument();
     expect(screen.getByPlaceholderText('e.g. 15')).toBeInTheDocument();
+  });
+
+  it('renders total length as read-only for linear geometry', () => {
+    mockUseGetRecreationResourceGeospatial.mockReturnValue({
+      data: {
+        total_length_km: 2.5,
+        spatial_feature_geometry: [
+          JSON.stringify({
+            type: 'LineString',
+            coordinates: [
+              [1, 2],
+              [3, 4],
+            ],
+          }),
+        ],
+      },
+    });
+
+    render(<RecResourceGeospatialEditSection />);
+
+    expect(screen.getByLabelText('Total length (km)')).toHaveValue('2.50');
   });
 
   it('recalculates total area when right-of-way changes', () => {

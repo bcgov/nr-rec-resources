@@ -153,8 +153,8 @@ site_coordinates_with_utm AS (
 )
 SELECT
     COALESCE(fd.spatial_feature_geometry, ARRAY[]::text[]) AS spatial_feature_geometry,
-    -- Total length: polygon perimeter + linear length (km, 4 dp).
-    COALESCE(fd.perimeter_km, 0) + COALESCE(fd.length_km, 0) AS total_length_km,
+    -- Total length: linear length only (km, 4 dp).
+    COALESCE(fd.length_km, 0) AS total_length_km,
     -- Total area: polygon area + trail area (length_km × right_of_way_m / 10 → ha). COALESCE for FULL OUTER JOIN when fd is null.
     ROUND(
         COALESCE(fd.total_area_hectares, 0)
