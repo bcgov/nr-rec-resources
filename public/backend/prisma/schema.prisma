@@ -132,7 +132,9 @@ model recreation_resource_type_code {
   description                               String                                      @db.VarChar(200)
   updated_at                                DateTime?                                   @default(now()) @db.Timestamp(6)
   sys_period                                Unsupported("tstzrange")                    @default(dbgenerated("tstzrange(CURRENT_TIMESTAMP, NULL::timestamp with time zone)"))
-  recreation_resource recreation_resource[]
+  recreation_resource        recreation_resource[]
+  recreation_spatial_submission             recreation_spatial_submission[]
+  recreation_spatial_submission_map_feature recreation_spatial_submission_map_feature[]
 
   @@schema("rst")
 }
