@@ -1,3 +1,5 @@
+import { Prisma } from '@generated/prisma';
+
 // Prisma 7 rejects readonly arrays in orderBy, but `as const` makes them readonly.
 // This strips readonly recursively so the selects stay compatible with Prisma query types.
 type DeepWritable<T> =
@@ -84,6 +86,7 @@ const _baseRecreationResourceSelect = {
       recreation_defined_campsite: true,
     },
   },
+  // filtered to active advisories per query, see withActiveAdvisories
   act_advisories_flat: {
     orderBy: [
       { listing_rank: 'desc' },
@@ -103,8 +106,100 @@ export const adminSearchSelect =
     typeof _baseRecreationResourceSelect
   >;
 
+const _recreationResourceSummarySelect = {
+  rec_resource_id: true,
+  name: true,
+  closest_community: true,
+  display_on_public_site: true,
+  updated_at: true,
+  rec_status_code: true,
+  recreation_map_feature: {
+    where: {
+      current_ind: 'Y',
+      retirement_date: null,
+    } as any,
+    orderBy: [
+      { amend_status_date: 'desc' },
+      { updated_at: 'desc' },
+      { rmf_skey: 'desc' },
+    ],
+    select: {
+      recreation_resource_type_code: {
+        select: {
+          rec_resource_type_code: true,
+          description: true,
+        },
+      },
+    },
+  },
+  recreation_resource_status_code_rel: {
+    select: {
+      description: true,
+    },
+  },
+  recreation_resource_type_view_admin: {
+    select: {
+      rec_resource_type_code: true,
+      description: true,
+    },
+  },
+  recreation_district_code: {
+    select: {
+      district_code: true,
+      description: true,
+    },
+  },
+  recreation_status: {
+    select: {
+      recreation_status_code: {
+        select: {
+          description: true,
+        },
+      },
+      comment: true,
+      status_code: true,
+    },
+  },
+  act_advisories_flat: {
+    orderBy: [
+      { listing_rank: 'desc' },
+      { urgency_sequence: 'desc' },
+      { access_status_precedence: 'asc' },
+      { updated_date: 'desc' },
+      { advisory_date: 'desc' },
+      { event_type_precedence: 'asc' },
+    ],
+    take: 1,
+    select: { access_status_grouplabel: true },
+  },
+} as const;
+
+export const recreationResourceSummarySelect =
+  _recreationResourceSummarySelect as unknown as DeepWritable<
+    typeof _recreationResourceSummarySelect
+  >;
+
 const _recreationResourceSelect = {
   ..._baseRecreationResourceSelect,
+  recreation_map_feature: {
+    where: {
+      current_ind: 'Y',
+      retirement_date: null,
+    } as any,
+    orderBy: [
+      { amend_status_date: 'desc' },
+      { updated_at: 'desc' },
+      { rmf_skey: 'desc' },
+    ],
+    select: {
+      recreation_resource_type_code: {
+        select: {
+          rec_resource_type_code: true,
+          description: true,
+        },
+      },
+    },
+  },
   maintenance_standard_code: true,
   right_of_way: true,
   rec_status_code: true,
@@ -179,9 +274,40 @@ const _recreationResourceSelect = {
       description: true,
     },
   },
+  recreation_user_days_code_rel: {
+    select: {
+      recreation_resource_user_days_code: true,
+      description: true,
+    },
+  },
 } as const;
 
 export const recreationResourceSelect =
   _recreationResourceSelect as unknown as DeepWritable<
     typeof _recreationResourceSelect
   >;
+
+/**
+ * Advisories that count toward a resource's status: published, not expired and
+ * already in effect. Built per query since it compares against the current time.
+ * The advisories section still lists every advisory.
+ */
+export const activeAdvisoryWhere = (
+  now = new Date(),
+): Prisma.act_advisories_flatWhereInput => ({
+  published_at: { not: null },
+  AND: [
+    { OR: [{ expiry_date: null }, { expiry_date: { gt: now } }] },
+    { OR: [{ effective_date: null }, { effective_date: { lte: now } }] },
+  ],
+});
+
+export const withActiveAdvisories = <T extends { act_advisories_flat: object }>(
+  select: T,
+): T => ({
+  ...select,
+  act_advisories_flat: {
+    ...select.act_advisories_flat,
+    where: activeAdvisoryWhere(),
+  },
+});

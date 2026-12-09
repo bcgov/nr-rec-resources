@@ -9,6 +9,7 @@ describe('GeospatialService', () => {
   let service: GeospatialService;
   let prismaMock: any;
   let sncscStatusRequestServiceMock: any;
+  let exhibitAServiceMock: any;
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -35,6 +36,7 @@ describe('GeospatialService', () => {
         create: vi.fn(),
       },
       recreation_spatial_submission: {
+        findFirst: vi.fn(),
         update: vi.fn(),
       },
     };
@@ -43,12 +45,17 @@ describe('GeospatialService', () => {
       createStatusRequest: vi.fn().mockResolvedValue('status-request-guid'),
     };
 
+    exhibitAServiceMock = {
+      autoGenerateForApplicationGuid: vi.fn().mockResolvedValue(undefined),
+    };
+
     process.env.FOREST_CLIENT_API_URL = 'https://forest-client-api.example.ca';
     process.env.FOREST_CLIENT_API_KEY = 'test-api-key';
 
     service = new GeospatialService(
       prismaMock as unknown as PrismaService,
       sncscStatusRequestServiceMock as unknown as SncscStatusRequestService,
+      exhibitAServiceMock,
     );
   });
 
@@ -178,7 +185,7 @@ describe('GeospatialService', () => {
         },
       ]);
 
-      prismaMock.recreation_map_feature.findMany.mockResolvedValueOnce([
+      prismaMock.$queryRaw.mockResolvedValueOnce([
         { section_id: 'Sec-1' },
         { section_id: null },
         { section_id: 'Sec-2' },
@@ -199,6 +206,52 @@ describe('GeospatialService', () => {
         longitude: -123.1207,
         section_ids: ['Sec-1', 'Sec-2'],
       });
+
+      const typedQueryArg = prismaMock.$queryRawTyped.mock.calls[0]?.[0] as {
+        values?: unknown[];
+      };
+      expect(typedQueryArg.values?.[1]).toBe(false);
+
+      const sectionQueryArg = prismaMock.$queryRaw.mock.calls[0]?.[0] as {
+        values?: unknown[];
+      };
+      expect(sectionQueryArg.values?.[1]).toBe(false);
+    });
+
+    it('can include pending map features for create-flow geospatial reloads', async () => {
+      prismaMock.$queryRawTyped.mockResolvedValueOnce([
+        {
+          spatial_feature_geometry: ['geom-pending'],
+          total_length_km: '1.0',
+          total_area_hectares: '2.0',
+          right_of_way_m: '3.0',
+          site_point_geometry: null,
+          utm_zone: null,
+          utm_easting: null,
+          utm_northing: null,
+          latitude: null,
+          longitude: null,
+        },
+      ]);
+
+      prismaMock.$queryRaw.mockResolvedValueOnce([{ section_id: 'PEND-1' }]);
+
+      const result = await service.findGeospatialDataById('REC123', {
+        includePendingMapFeatures: true,
+      });
+
+      expect(result?.spatial_feature_geometry).toEqual(['geom-pending']);
+      expect(result?.section_ids).toEqual(['PEND-1']);
+
+      const typedQueryArg = prismaMock.$queryRawTyped.mock.calls[0]?.[0] as {
+        values?: unknown[];
+      };
+      expect(typedQueryArg.values?.[1]).toBe(true);
+
+      const sectionQueryArg = prismaMock.$queryRaw.mock.calls[0]?.[0] as {
+        values?: unknown[];
+      };
+      expect(sectionQueryArg.values?.[1]).toBe(true);
     });
 
     it('collapses backend-generated split section IDs for frontend amend matching', async () => {
@@ -217,7 +270,7 @@ describe('GeospatialService', () => {
         },
       ]);
 
-      prismaMock.recreation_map_feature.findMany.mockResolvedValueOnce([
+      prismaMock.$queryRaw.mockResolvedValueOnce([
         { section_id: 'Trail-A-1' },
         { section_id: 'Trail-A-2' },
         { section_id: 'Trail-A-3' },
@@ -249,7 +302,7 @@ describe('GeospatialService', () => {
         },
       ]);
 
-      prismaMock.recreation_map_feature.findMany.mockResolvedValueOnce([
+      prismaMock.$queryRaw.mockResolvedValueOnce([
         { section_id: '-1' },
         { section_id: 'Trail-0' },
         { section_id: veryLargeSuffix },
@@ -421,15 +474,15 @@ describe('GeospatialService', () => {
       return err;
     };
 
-    it('returns empty feature request elements when there are no entries', async () => {
+    it('returns empty feature request elements when a submission snapshot has no rows', async () => {
       const tx = {
-        $queryRaw: vi.fn(),
+        $queryRaw: vi.fn().mockResolvedValue([]),
       };
 
       await expect(
-        (service as any).buildFeatureRequestElements(tx, 'REC123', []),
+        (service as any).buildFeatureRequestElements(tx, 'app-guid-1'),
       ).resolves.toEqual([]);
-      expect(tx.$queryRaw).not.toHaveBeenCalled();
+      expect(tx.$queryRaw).toHaveBeenCalledTimes(1);
     });
 
     it('builds polygon and linear feature request elements', async () => {
@@ -437,7 +490,10 @@ describe('GeospatialService', () => {
         $queryRaw: vi.fn().mockResolvedValue([
           {
             section_id: 'A',
-            recreation_map_feature_guid: 'guid-a',
+            purpose_code: 'N',
+            map_feature_guid: 'guid-a',
+            feature_record_guid: 'record-guid-a',
+            feature_business_identifier: 'REC123 SEC A',
             recreation_resource_type: 'SIT',
             recreation_resource_type_description: 'Campsite',
             geometry_type_code: 'P',
@@ -446,28 +502,32 @@ describe('GeospatialService', () => {
               coordinates: [],
             }),
           },
+          {
+            section_id: 'B',
+            purpose_code: 'A',
+            map_feature_guid: 'guid-b',
+            feature_record_guid: 'record-guid-b',
+            feature_business_identifier: 'REC123 SEC B',
+            recreation_resource_type: null,
+            recreation_resource_type_description: null,
+            geometry_type_code: 'L',
+            geometry_json: JSON.stringify({
+              type: 'MultiLineString',
+              coordinates: [
+                [
+                  [0, 0],
+                  [1, 1],
+                ],
+              ],
+            }),
+          },
         ]),
       };
 
-      const entries = [
-        {
-          sectionId: 'A',
-          geometryTypeCode: 'P',
-          geometry: { type: 'MultiPolygon', coordinates: [] },
-        },
-        {
-          sectionId: 'B',
-          geometryTypeCode: 'L',
-          geometry: { type: 'MultiLineString', coordinates: [] },
-        },
-      ];
-
       const result = await (service as any).buildFeatureRequestElements(
         tx,
-        'REC123',
-        entries,
+        'app-guid-1',
       );
-
       expect(result).toHaveLength(2);
       expect(result[0]).toMatchObject({
         featureGeometryTypeCode: 'polygon',
@@ -495,7 +555,10 @@ describe('GeospatialService', () => {
         $queryRaw: vi.fn().mockResolvedValue([
           {
             section_id: 'L1',
-            recreation_map_feature_guid: 'guid-l1',
+            purpose_code: 'A',
+            map_feature_guid: 'guid-l1',
+            feature_record_guid: 'record-guid-l1',
+            feature_business_identifier: 'REC123 SEC L1',
             recreation_resource_type: 'RTE',
             geometry_type_code: 'L',
             geometry_json: JSON.stringify({
@@ -515,30 +578,9 @@ describe('GeospatialService', () => {
         ]),
       };
 
-      const entries = [
-        {
-          sectionId: 'L1',
-          geometryTypeCode: 'L',
-          geometry: {
-            type: 'MultiLineString',
-            coordinates: [
-              [
-                [0, 0],
-                [1, 1],
-              ],
-              [
-                [2, 2],
-                [3, 3],
-              ],
-            ],
-          },
-        },
-      ];
-
       const result = await (service as any).buildFeatureRequestElements(
         tx,
-        'REC123',
-        entries,
+        'app-guid-1',
       );
 
       expect(result).toHaveLength(2);
@@ -559,7 +601,10 @@ describe('GeospatialService', () => {
         $queryRaw: vi.fn().mockResolvedValue([
           {
             section_id: 'L1',
-            recreation_map_feature_guid: 'guid-l1-a',
+            purpose_code: 'A',
+            map_feature_guid: 'guid-l1-a',
+            feature_record_guid: 'record-guid-l1-a',
+            feature_business_identifier: 'REC123 SEC L1',
             recreation_resource_type: 'RTE',
             geometry_type_code: 'L',
             geometry_json: JSON.stringify({
@@ -572,7 +617,10 @@ describe('GeospatialService', () => {
           },
           {
             section_id: 'L1',
-            recreation_map_feature_guid: 'guid-l1-b',
+            purpose_code: 'N',
+            map_feature_guid: 'guid-l1-b',
+            feature_record_guid: 'record-guid-l1-b',
+            feature_business_identifier: 'REC123 SEC L1',
             recreation_resource_type: 'RTE',
             geometry_type_code: 'L',
             geometry_json: JSON.stringify({
@@ -586,35 +634,9 @@ describe('GeospatialService', () => {
         ]),
       };
 
-      const entries = [
-        {
-          sectionId: 'L1',
-          geometryTypeCode: 'L',
-          geometry: {
-            type: 'LineString',
-            coordinates: [
-              [0, 0],
-              [1, 1],
-            ],
-          },
-        },
-        {
-          sectionId: 'L1',
-          geometryTypeCode: 'L',
-          geometry: {
-            type: 'LineString',
-            coordinates: [
-              [2, 2],
-              [3, 3],
-            ],
-          },
-        },
-      ];
-
       const result = await (service as any).buildFeatureRequestElements(
         tx,
-        'REC123',
-        entries,
+        'app-guid-1',
       );
 
       expect(result).toHaveLength(2);
@@ -633,7 +655,10 @@ describe('GeospatialService', () => {
         $queryRaw: vi.fn().mockResolvedValue([
           {
             section_id: 'S1',
-            recreation_map_feature_guid: 'dup-guid',
+            purpose_code: 'A',
+            map_feature_guid: 'dup-guid',
+            feature_record_guid: 'record-guid-s1',
+            feature_business_identifier: 'REC123 SEC S1',
             recreation_resource_type: 'RTE',
             geometry_type_code: 'L',
             geometry_json: JSON.stringify({
@@ -646,7 +671,10 @@ describe('GeospatialService', () => {
           },
           {
             section_id: 'S2',
-            recreation_map_feature_guid: 'dup-guid',
+            purpose_code: 'A',
+            map_feature_guid: 'dup-guid',
+            feature_record_guid: 'record-guid-s2',
+            feature_business_identifier: 'REC123 SEC S2',
             recreation_resource_type: 'RTE',
             geometry_type_code: 'L',
             geometry_json: JSON.stringify({
@@ -660,35 +688,9 @@ describe('GeospatialService', () => {
         ]),
       };
 
-      const entries = [
-        {
-          sectionId: 'S1',
-          geometryTypeCode: 'L',
-          geometry: {
-            type: 'LineString',
-            coordinates: [
-              [0, 0],
-              [1, 1],
-            ],
-          },
-        },
-        {
-          sectionId: 'S2',
-          geometryTypeCode: 'L',
-          geometry: {
-            type: 'LineString',
-            coordinates: [
-              [2, 2],
-              [3, 3],
-            ],
-          },
-        },
-      ];
-
       const result = await (service as any).buildFeatureRequestElements(
         tx,
-        'REC123',
-        entries,
+        'app-guid-1',
       );
 
       expect(result).toHaveLength(2);
@@ -717,18 +719,14 @@ describe('GeospatialService', () => {
         ],
       );
 
-      await (service as any).dispatchSncscStatusRequest(
-        prismaMock,
-        {
-          application_guid: 'app-guid-1',
-          submission_id: '1234567',
-          tenure_id: 'REC123',
-          org_unit_code: 'DND',
-          status_request_type_code: 'RPO',
-          purpose_code: 'N',
-        },
-        [{ sectionId: 'A', geometryTypeCode: 'P', geometry: {} }],
-      );
+      await (service as any).dispatchSncscStatusRequest(prismaMock, {
+        application_guid: 'app-guid-1',
+        submission_id: '1234567',
+        tenure_id: 'REC123',
+        org_unit_code: 'DND',
+        status_request_type_code: 'RPO',
+        purpose_code: 'N',
+      });
 
       expect(
         sncscStatusRequestServiceMock.createStatusRequest,
@@ -743,7 +741,7 @@ describe('GeospatialService', () => {
             elements: [
               expect.objectContaining({
                 featureName: 'Campsite',
-                featureBusinessIdentifier: 'REC123 SEC A',
+                featureBusinessIdentifier: 'REC123',
                 featurePurposeCode: 'N',
               }),
             ],
@@ -761,7 +759,7 @@ describe('GeospatialService', () => {
       });
     });
 
-    it('dispatches SNCSC status request without feature business identifier for non-new purpose', async () => {
+    it('dispatches SNCSC status request with feature business identifier for amend purpose', async () => {
       vi.spyOn(service as any, 'resolveOrgUnitClientInfo').mockResolvedValue({
         client_number: '00133887',
         client_name: 'District Manager',
@@ -781,25 +779,112 @@ describe('GeospatialService', () => {
         ],
       );
 
-      await (service as any).dispatchSncscStatusRequest(
-        prismaMock,
-        {
-          application_guid: 'app-guid-1',
-          submission_id: '1234567',
-          tenure_id: 'REC123',
-          org_unit_code: 'DND',
-          status_request_type_code: 'RPO',
-          purpose_code: 'A',
-        },
-        [{ sectionId: 'A', geometryTypeCode: 'P', geometry: {} }],
-      );
+      await (service as any).dispatchSncscStatusRequest(prismaMock, {
+        application_guid: 'app-guid-1',
+        submission_id: '1234567',
+        tenure_id: 'REC123',
+        org_unit_code: 'DND',
+        status_request_type_code: 'RPO',
+        purpose_code: 'A',
+      });
 
       const payloadArg =
         sncscStatusRequestServiceMock.createStatusRequest.mock.calls[0]?.[0];
       const firstElement = payloadArg?.featureRequests?.elements?.[0];
 
-      expect(firstElement).not.toHaveProperty('featureBusinessIdentifier');
-      expect(firstElement).not.toHaveProperty('featurePurposeCode');
+      expect(firstElement).toMatchObject({
+        featureBusinessIdentifier: 'REC123',
+        featurePurposeCode: 'A',
+      });
+    });
+
+    it('dispatches SNCSC status request with only active per-feature purpose codes for mixed actions', async () => {
+      vi.spyOn(service as any, 'resolveOrgUnitClientInfo').mockResolvedValue({
+        client_number: '00133887',
+        client_name: 'District Manager',
+      });
+      vi.spyOn(service as any, 'buildFeatureRequestElements').mockResolvedValue(
+        [
+          {
+            '@type': 'FeatureRequestResource',
+            mapFeatureGuid: 'map-guid-1',
+            featureRecordGuid: 'feature-guid-1',
+            featureGeometryTypeCode: 'line',
+            mapFeatureTypeCode: 'RTR',
+            featureName: 'Recreation trail reserve',
+            sourceSectionId: '20566',
+            sourcePurposeCode: 'N',
+            line: { type: 'LineString', coordinates: [] },
+          },
+          {
+            '@type': 'FeatureRequestResource',
+            mapFeatureGuid: 'map-guid-2',
+            featureRecordGuid: 'feature-guid-2',
+            featureGeometryTypeCode: 'line',
+            mapFeatureTypeCode: 'RTR',
+            featureName: 'Recreation trail reserve',
+            sourceSectionId: '12',
+            sourcePurposeCode: 'R',
+            line: { type: 'LineString', coordinates: [] },
+          },
+        ],
+      );
+
+      await (service as any).dispatchSncscStatusRequest(prismaMock, {
+        application_guid: 'app-guid-1',
+        submission_id: '1234567',
+        tenure_id: 'REC123',
+        org_unit_code: 'DND',
+        status_request_type_code: 'RL',
+        purpose_code: 'A',
+      });
+
+      const payloadArg =
+        sncscStatusRequestServiceMock.createStatusRequest.mock.calls[0]?.[0];
+      expect(payloadArg?.featureRequests?.elements).toEqual([
+        expect.objectContaining({
+          featureBusinessIdentifier: 'REC123 SEC 20566',
+          featurePurposeCode: 'N',
+        }),
+      ]);
+    });
+
+    it('coerces submission purpose to A and omits retired-only features from SNCSC payload', async () => {
+      vi.spyOn(service as any, 'resolveOrgUnitClientInfo').mockResolvedValue({
+        client_number: '00133887',
+        client_name: 'District Manager',
+      });
+      vi.spyOn(service as any, 'buildFeatureRequestElements').mockResolvedValue(
+        [
+          {
+            '@type': 'FeatureRequestResource',
+            mapFeatureGuid: 'map-guid-retired',
+            featureRecordGuid: 'feature-guid-retired',
+            featureGeometryTypeCode: 'line',
+            mapFeatureTypeCode: 'RTR',
+            featureName: 'Recreation trail reserve',
+            sourceSectionId: '12',
+            sourcePurposeCode: 'R',
+            line: { type: 'LineString', coordinates: [] },
+          },
+        ],
+      );
+
+      await (service as any).dispatchSncscStatusRequest(prismaMock, {
+        application_guid: 'app-guid-r-only',
+        submission_id: '7654321',
+        tenure_id: 'REC123',
+        org_unit_code: 'DND',
+        status_request_type_code: 'RL',
+        purpose_code: 'R',
+      });
+
+      const payloadArg =
+        sncscStatusRequestServiceMock.createStatusRequest.mock.calls.at(
+          -1,
+        )?.[0];
+      expect(payloadArg?.purposeCode).toBe('A');
+      expect(payloadArg?.featureRequests?.elements).toEqual([]);
     });
 
     it('logs warning when SNCSC returns no status request guid', async () => {
@@ -817,18 +902,14 @@ describe('GeospatialService', () => {
         .spyOn((service as any).logger, 'warn')
         .mockImplementation(() => undefined);
 
-      await (service as any).dispatchSncscStatusRequest(
-        prismaMock,
-        {
-          application_guid: 'app-guid-1',
-          submission_id: '1234567',
-          tenure_id: 'REC123',
-          org_unit_code: 'DND',
-          status_request_type_code: 'RPO',
-          purpose_code: 'A',
-        },
-        [{ sectionId: 'A', geometryTypeCode: 'P', geometry: {} }],
-      );
+      await (service as any).dispatchSncscStatusRequest(prismaMock, {
+        application_guid: 'app-guid-1',
+        submission_id: '1234567',
+        tenure_id: 'REC123',
+        org_unit_code: 'DND',
+        status_request_type_code: 'RPO',
+        purpose_code: 'A',
+      });
 
       expect(warnSpy).toHaveBeenCalledWith(
         expect.stringContaining('did not include a status request guid'),
@@ -855,18 +936,14 @@ describe('GeospatialService', () => {
         .mockImplementation(() => undefined);
 
       await expect(
-        (service as any).dispatchSncscStatusRequest(
-          prismaMock,
-          {
-            application_guid: 'app-guid-1',
-            submission_id: '1234567',
-            tenure_id: 'REC123',
-            org_unit_code: 'DND',
-            status_request_type_code: 'RPO',
-            purpose_code: 'A',
-          },
-          [{ sectionId: 'A', geometryTypeCode: 'P', geometry: {} }],
-        ),
+        (service as any).dispatchSncscStatusRequest(prismaMock, {
+          application_guid: 'app-guid-1',
+          submission_id: '1234567',
+          tenure_id: 'REC123',
+          org_unit_code: 'DND',
+          status_request_type_code: 'RPO',
+          purpose_code: 'A',
+        }),
       ).rejects.toThrow('SNCSC unavailable');
 
       expect(errorSpy).toHaveBeenCalledWith(
@@ -1179,6 +1256,27 @@ describe('GeospatialService', () => {
       expect(normalized[0]?.sourceMetrics?.lengthKm).toBe(2);
     });
 
+    it('ignores FEATURE__1 when it mirrors line length in metres', () => {
+      const normalized = (service as any).flattenFeatures([
+        {
+          section_id: 'Linear-2',
+          geometry: {
+            type: 'LineString',
+            coordinates: [
+              [0, 0],
+              [1, 1],
+            ],
+          },
+          properties: {
+            FEATURE_LE: 1.3695,
+            FEATURE__1: 1369.5332,
+          },
+        },
+      ]);
+
+      expect(normalized[0]?.sourceMetrics?.rightOfWayM).toBeNull();
+    });
+
     it('returns empty normalized entries when geometry type is missing', () => {
       const normalized = (service as any).flattenFeatures([
         {
@@ -1189,11 +1287,175 @@ describe('GeospatialService', () => {
 
       expect(normalized).toEqual([]);
     });
+
+    it('prefers metre-normalized length when source metrics indicate FEATURE_LE is metres', () => {
+      const normalized = (service as any).flattenFeatures([
+        {
+          section_id: 'Linear-3',
+          geometry: {
+            type: 'LineString',
+            coordinates: [
+              [0, 0],
+              [1, 1],
+            ],
+          },
+          properties: {
+            FEATURE_LE: 2000,
+            FEATURE__1: 20,
+            FEATURE_AR: 4,
+          },
+        },
+      ]);
+
+      expect(normalized[0]?.sourceMetrics?.lengthKm).toBe(2);
+      expect(normalized[0]?.sourceMetrics?.rightOfWayM).toBe(20);
+      expect(normalized[0]?.sourceMetrics?.areaHa).toBe(4);
+    });
+
+    it('does not map polygon FEATURE_LE into stored line length metrics', () => {
+      const normalized = (service as any).flattenFeatures([
+        {
+          section_id: 'Poly-1',
+          geometry: {
+            type: 'Polygon',
+            coordinates: [
+              [
+                [0, 0],
+                [1, 0],
+                [1, 1],
+                [0, 1],
+                [0, 0],
+              ],
+            ],
+          },
+          properties: {
+            FEATURE_AR: 10000,
+            FEATURE_PE: 4,
+            FEATURE_LE: 999,
+          },
+        },
+      ]);
+
+      expect(normalized[0]?.sourceMetrics?.areaHa).toBe(10000);
+      expect(normalized[0]?.sourceMetrics?.perimeterKm).toBe(4);
+      expect(normalized[0]?.sourceMetrics?.lengthKm).toBeNull();
+    });
+
+    it('builds feature metric SQL using spatial right-of-way only for line area derivation', () => {
+      const metricSql = (service as any).buildFeatureMetricColumnsSql();
+      const sqlText = Array.isArray((metricSql as any)?.strings)
+        ? (metricSql as any).strings.join(' ')
+        : String(metricSql);
+
+      expect(sqlText).toContain('normalized.source_area_ha');
+      expect(sqlText).toContain('normalized.source_right_of_way_m IS NOT NULL');
+      expect(sqlText).not.toContain('normalized.resource_right_of_way_m');
+      expect(sqlText).not.toContain('0::numeric');
+      expect(sqlText).toContain(
+        'public.ST_Length(normalized.geom_3005) / 1000',
+      );
+    });
+
+    it('keeps FEATURE__1 when it does not mirror the line length value', () => {
+      const normalized = (service as any).flattenFeatures([
+        {
+          section_id: 'Linear-4',
+          geometry: {
+            type: 'LineString',
+            coordinates: [
+              [0, 0],
+              [1, 1],
+            ],
+          },
+          properties: {
+            FEATURE_LE: 1.25,
+            FEATURE__1: 30,
+          },
+        },
+      ]);
+
+      expect(normalized[0]?.sourceMetrics?.rightOfWayM).toBe(30);
+    });
+
+    it('returns a single empty LineString for SNCSC MultiLineString payloads with no coordinates', () => {
+      const lineStrings = (service as any).toSncscLineStrings({
+        type: 'MultiLineString',
+        coordinates: [],
+      });
+
+      expect(lineStrings).toEqual([{ type: 'LineString', coordinates: [] }]);
+    });
+
+    it('allows matching geometry payloads to normalize into entries', () => {
+      const normalized = (service as any).flattenFeatures([
+        {
+          section_id: 'S-1',
+          geometry: {
+            type: 'LineString',
+            coordinates: [
+              [10, 10],
+              [11, 11],
+            ],
+          },
+        },
+        {
+          section_id: 'S-2',
+          geometry: {
+            type: 'LineString',
+            coordinates: [
+              [10, 10],
+              [11, 11],
+            ],
+          },
+        },
+      ]);
+
+      expect(normalized).toHaveLength(2);
+      expect(normalized[0]?.geometry).toEqual(normalized[1]?.geometry);
+    });
+
+    it('throws when polygon resolution finds multiple current rows', async () => {
+      const tx = {
+        $queryRaw: vi.fn().mockResolvedValue([
+          { rmf_skey: 1, amendment_id: 1 },
+          { rmf_skey: 2, amendment_id: 1 },
+        ]),
+      };
+
+      await expect(
+        (service as any).resolveCurrentMapFeatureForEntry(tx, 'REC123', {
+          sectionId: 'ignored',
+          geometryTypeCode: 'P',
+          geometry: { type: 'MultiPolygon', coordinates: [] },
+        }),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('rethrows non-unique errors while creating a spatial submission', async () => {
+      const tx = {
+        recreation_spatial_submission: {
+          create: vi.fn().mockRejectedValue(new Error('db unavailable')),
+        },
+      };
+
+      await expect(
+        (service as any).createSpatialSubmission(tx, {
+          rec_resource_id: 'REC123',
+          statusRequestTypeCode: 'RPO',
+          purposeCode: 'N',
+          orgUnitCode: 'DND',
+        }),
+      ).rejects.toThrow('db unavailable');
+    });
   });
 
   describe('updateMapFeaturesFromValidatedFile', () => {
     it('amends an existing linear feature from newFeatures when section already exists', async () => {
-      prismaMock.$queryRawUnsafe.mockResolvedValueOnce([{ max_rmf_skey: 10 }]);
+      prismaMock.$queryRaw
+        .mockResolvedValueOnce([{ rmf_skey: 77 }])
+        .mockResolvedValueOnce([{ max_rmf_skey: 10 }])
+        .mockResolvedValueOnce([{ next: 3 }])
+        .mockResolvedValueOnce([{ rmf_skey: 77, amendment_id: 2 }]);
       prismaMock.recreation_map_feature.findMany.mockResolvedValueOnce([
         { section_id: 'Trail-1', rmf_skey: 77, amendment_id: 2 },
       ]);
@@ -1209,6 +1471,7 @@ describe('GeospatialService', () => {
           status_request_type_code: 'RL',
           purpose_code: 'A',
         }),
+        findFirst: vi.fn().mockResolvedValue({ application_guid: 'baseline' }),
         update: vi.fn(),
       };
 
@@ -1220,7 +1483,6 @@ describe('GeospatialService', () => {
         [],
       );
 
-      const updateSpy = vi.spyOn(service as any, 'updateMapFeatureAndGeometry');
       const insertSpy = vi.spyOn(service as any, 'insertMapFeatureAndGeometry');
 
       await service.updateMapFeaturesFromValidatedFile('REC123', {
@@ -1238,62 +1500,180 @@ describe('GeospatialService', () => {
         ],
       } as any);
 
-      expect(updateSpy).toHaveBeenCalledTimes(1);
-      expect(insertSpy).not.toHaveBeenCalled();
+      expect(insertSpy).toHaveBeenCalledTimes(1);
+      expect(insertSpy.mock.calls[0]?.[0]).toBe(11);
+      expect(insertSpy.mock.calls[0]?.[9]).toMatchObject({
+        amendmentId: 3,
+        currentInd: 'N',
+      });
     });
 
-    it('rotates recreation_map_feature_guid during amendment updates', async () => {
-      const tx = {
-        $executeRaw: vi.fn().mockResolvedValue(1),
-      };
+    it('allows identical new and retired geometries even when section ids differ', async () => {
+      prismaMock.$queryRaw.mockResolvedValueOnce([{ rmf_skey: 77 }]);
+      prismaMock.recreation_spatial_submission.findFirst.mockResolvedValueOnce({
+        application_guid: 'baseline-guid',
+      });
 
-      await (service as any).updateMapFeatureAndGeometry(
-        77,
-        2,
-        'RTE',
-        'idir\\tester',
-        'L',
-        {
-          type: 'LineString',
-          coordinates: [
-            [0, 0],
-            [1, 1],
+      vi.spyOn(service as any, 'getNextRmfSkey').mockResolvedValue(10);
+      vi.spyOn(
+        service as any,
+        'getNextSubmissionAmendmentId',
+      ).mockResolvedValue(2);
+      vi.spyOn(
+        service as any,
+        'resolveCurrentMapFeatureForEntry',
+      ).mockResolvedValue({
+        rmf_skey: 77,
+        amendment_id: 1,
+      });
+      vi.spyOn(service as any, 'insertMapFeatureAndGeometry')
+        .mockResolvedValueOnce({
+          rmfSkey: 11,
+          amendmentId: 2,
+          mapFeatureGuid: 'map-guid-new',
+          featureRecordGuid: 'feature-guid-new',
+        })
+        .mockResolvedValueOnce({
+          rmfSkey: 12,
+          amendmentId: 2,
+          mapFeatureGuid: 'map-guid-retire',
+          featureRecordGuid: 'feature-guid-retire',
+        });
+      vi.spyOn(service as any, 'createSpatialSubmission').mockResolvedValue({
+        application_guid: 'app-guid-1',
+        submission_id: '7654321',
+        tenure_id: 'REC123',
+        org_unit_code: 'DND',
+        status_request_type_code: 'RL',
+        purpose_code: 'A',
+      });
+      vi.spyOn(
+        service as any,
+        'persistSpatialSubmissionMapFeatures',
+      ).mockResolvedValue(undefined);
+      const dispatchSpy = vi
+        .spyOn(service as any, 'dispatchSncscStatusRequest')
+        .mockResolvedValue(undefined);
+
+      await expect(
+        service.updateMapFeaturesFromValidatedFile('REC123', {
+          newFeatures: [
+            {
+              section_id: 'The Johnson',
+              geometry: {
+                type: 'LineString',
+                coordinates: [
+                  [10, 10],
+                  [11, 11],
+                  [12, 12],
+                  [13, 13],
+                ],
+              },
+            },
           ],
-        },
-        undefined,
-        tx,
-      );
+          retiredFeatures: [
+            {
+              section_id: '13',
+              geometry: {
+                type: 'LineString',
+                coordinates: [
+                  [10, 10],
+                  [11, 11],
+                  [12, 12],
+                  [13, 13],
+                ],
+              },
+            },
+          ],
+        } as any),
+      ).resolves.toBeUndefined();
 
-      const sqlArg = tx.$executeRaw.mock.calls[0]?.[0] as {
-        strings?: TemplateStringsArray;
-      };
-      expect(sqlArg?.strings?.join('')).toContain(
-        'recreation_map_feature_guid',
-      );
+      expect(dispatchSpy).toHaveBeenCalledTimes(1);
     });
 
-    it('rotates recreation_map_feature_guid during section retirement', async () => {
-      const tx = {
-        $executeRaw: vi.fn().mockResolvedValue(1),
-      };
+    it('auto-approves retire-only submissions and skips SNCSC dispatch', async () => {
+      prismaMock.$queryRaw.mockResolvedValueOnce([{ rmf_skey: 101 }]);
+      prismaMock.recreation_spatial_submission.findFirst.mockResolvedValueOnce({
+        application_guid: 'baseline-guid',
+      });
 
-      await (service as any).retireFeature(77, 'idir\\tester', tx);
-
-      const sqlArg = tx.$executeRaw.mock.calls[0]?.[0] as {
-        strings?: TemplateStringsArray;
-      };
-      expect(sqlArg?.strings?.join('')).toContain(
-        'recreation_map_feature_guid',
+      vi.spyOn(service as any, 'getNextRmfSkey').mockResolvedValue(20);
+      vi.spyOn(
+        service as any,
+        'getNextSubmissionAmendmentId',
+      ).mockResolvedValue(4);
+      vi.spyOn(
+        service as any,
+        'resolveCurrentMapFeatureForEntry',
+      ).mockResolvedValue({
+        rmf_skey: 101,
+        amendment_id: 2,
+      });
+      vi.spyOn(service as any, 'insertMapFeatureAndGeometry').mockResolvedValue(
+        {
+          rmfSkey: 21,
+          amendmentId: 4,
+          mapFeatureGuid: 'map-guid-retire-only',
+          featureRecordGuid: 'feature-guid-retire-only',
+        },
       );
+      vi.spyOn(service as any, 'createSpatialSubmission').mockResolvedValue({
+        application_guid: 'app-guid-2',
+        submission_id: '9876543',
+        tenure_id: 'REC123',
+        org_unit_code: 'DND',
+        status_request_type_code: 'RL',
+        purpose_code: 'A',
+      });
+      vi.spyOn(
+        service as any,
+        'persistSpatialSubmissionMapFeatures',
+      ).mockResolvedValue(undefined);
+      const autoApproveSpy = vi
+        .spyOn(service as any, 'autoApproveRetireOnlySubmission')
+        .mockResolvedValue(undefined);
+      const dispatchSpy = vi
+        .spyOn(service as any, 'dispatchSncscStatusRequest')
+        .mockResolvedValue(undefined);
+
+      await expect(
+        service.updateMapFeaturesFromValidatedFile('REC123', {
+          newFeatures: [],
+          amendedFeatures: [],
+          retiredFeatures: [
+            {
+              section_id: 'R-1',
+              geometry: {
+                type: 'LineString',
+                coordinates: [
+                  [1, 1],
+                  [2, 2],
+                ],
+              },
+            },
+          ],
+          submitted_by: 'idir\\tester',
+        } as any),
+      ).resolves.toBeUndefined();
+
+      expect(autoApproveSpy).toHaveBeenCalledTimes(1);
+      expect(dispatchSpy).not.toHaveBeenCalled();
     });
   });
 
   describe('updateGeospatialData', () => {
     it('executes updateMapFeaturesFromValidatedFile successfully', async () => {
-      prismaMock.$queryRawUnsafe
-        .mockResolvedValueOnce([{ max_rmf_skey: 10 }]) // For new features max_rmf_skey query
-        .mockResolvedValueOnce([{ rmf_skey: 1, amendment_id: 1 }]) // For amended features rmf lookup
-        .mockResolvedValueOnce([{ rmf_skey: 2, amendment_id: 1 }]); // For retired features rmf lookup
+      prismaMock.recreation_spatial_submission.findFirst.mockResolvedValueOnce({
+        application_guid: 'approved-baseline-guid',
+      });
+
+      prismaMock.$queryRaw
+        .mockResolvedValueOnce([{ rmf_skey: 1 }])
+        .mockResolvedValueOnce([{ max_rmf_skey: 10 }])
+        .mockResolvedValueOnce([{ next: 2 }])
+        .mockResolvedValueOnce([{ rmf_skey: 5, amendment_id: 1 }])
+        .mockResolvedValueOnce([{ rmf_skey: 6, amendment_id: 1 }])
+        .mockResolvedValueOnce([{ rmf_skey: 7, amendment_id: 1 }]);
 
       const payload: any = {
         newFeatures: [
@@ -1302,10 +1682,10 @@ describe('GeospatialService', () => {
               type: 'Polygon',
               coordinates: [
                 [
-                  [0, 0],
-                  [0, 1],
-                  [1, 1],
-                  [0, 0],
+                  [2, 2],
+                  [2, 3],
+                  [3, 3],
+                  [2, 2],
                 ],
               ],
             },
@@ -1347,6 +1727,62 @@ describe('GeospatialService', () => {
       await expect(
         service.updateGeospatialData('REC123', payload),
       ).resolves.toBeUndefined();
+    });
+
+    it('throws when only part of the UTM triplet is provided', async () => {
+      vi.spyOn(
+        service as any,
+        'updateMapFeaturesFromValidatedFile',
+      ).mockResolvedValue(undefined);
+
+      await expect(
+        service.updateGeospatialData('REC123', {
+          utm_zone: 10,
+          utm_easting: 500000,
+        } as any),
+      ).rejects.toThrow(
+        /utm_zone, utm_easting, and utm_northing must be provided together/i,
+      );
+    });
+
+    it('validates and upserts site point when complete UTM payload is provided', async () => {
+      vi.spyOn(
+        service as any,
+        'updateMapFeaturesFromValidatedFile',
+      ).mockResolvedValue(undefined);
+      const validateSpy = vi
+        .spyOn(service as any, 'validateUtmAgainstFeatureGeometry')
+        .mockResolvedValue(undefined);
+      const upsertSpy = vi
+        .spyOn(service as any, 'upsertSitePointFromUtm')
+        .mockResolvedValue(undefined);
+
+      await expect(
+        service.updateGeospatialData('REC123', {
+          utm_zone: 10,
+          utm_easting: 500000,
+          utm_northing: 5450000,
+        } as any),
+      ).resolves.toBeUndefined();
+
+      expect(validateSpy).toHaveBeenCalledWith('REC123', 10, 500000, 5450000);
+      expect(upsertSpy).toHaveBeenCalledWith('REC123', 10, 500000, 5450000);
+    });
+
+    it('updates right_of_way when payload includes right_of_way_m', async () => {
+      vi.spyOn(
+        service as any,
+        'updateMapFeaturesFromValidatedFile',
+      ).mockResolvedValue(undefined);
+      prismaMock.$executeRaw.mockResolvedValueOnce(1);
+
+      await expect(
+        service.updateGeospatialData('REC123', {
+          right_of_way_m: 12,
+        } as any),
+      ).resolves.toBeUndefined();
+
+      expect(prismaMock.$executeRaw).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -1394,6 +1830,15 @@ describe('GeospatialService', () => {
       await expect(
         service.createMapFeaturesFromValidatedFile('REC123', payload),
       ).resolves.toBeUndefined();
+
+      expect(prismaMock.recreation_resource.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            rec_resource_id: 'REC123',
+            rec_status_code: 'PE',
+          }),
+        }),
+      );
     });
 
     it('persists MultiLineString upload as one LineString feature per section', async () => {
@@ -1414,6 +1859,7 @@ describe('GeospatialService', () => {
           status_request_type_code: 'RL',
           purpose_code: 'N',
         }),
+        findFirst: vi.fn(),
         update: vi.fn(),
       };
       vi.spyOn(service as any, 'resolveOrgUnitClientInfo').mockResolvedValue({
@@ -1630,29 +2076,111 @@ describe('GeospatialService', () => {
       ).resolves.toBeUndefined();
     });
 
-    it('throws BadRequestException when no supported geometries remain after normalization', async () => {
+    it('logs warning when async Exhibit A auto-generation fails after create', async () => {
       prismaMock.recreation_resource.findUnique.mockResolvedValueOnce({
         rec_resource_id: 'REC123',
       });
       prismaMock.recreation_map_feature.findFirst.mockResolvedValueOnce(null);
+      prismaMock.$queryRawUnsafe.mockResolvedValueOnce([{ max_rmf_skey: 0 }]);
+      prismaMock.natural_resource_org_unit.findUnique.mockResolvedValueOnce({
+        org_unit_code: 'DND',
+      });
+      prismaMock.recreation_spatial_submission = {
+        create: vi.fn().mockResolvedValue({
+          application_guid: 'app-guid-auto-fail',
+          submission_id: '1234567',
+          tenure_id: 'REC123',
+          org_unit_code: 'DND',
+          status_request_type_code: 'RPO',
+          purpose_code: 'N',
+        }),
+        findFirst: vi.fn(),
+        update: vi.fn(),
+      };
+      vi.spyOn(service as any, 'resolveOrgUnitClientInfo').mockResolvedValue({
+        client_number: '00133887',
+        client_name: 'District Manager',
+      });
+      vi.spyOn(service as any, 'buildFeatureRequestElements').mockResolvedValue(
+        [],
+      );
+      exhibitAServiceMock.autoGenerateForApplicationGuid.mockRejectedValueOnce(
+        new Error('auto generation failed'),
+      );
+      const warnSpy = vi
+        .spyOn((service as any).logger, 'warn')
+        .mockImplementation(() => undefined);
 
-      await expect(
-        service.createMapFeaturesFromValidatedFile('REC123', {
-          features: [
-            {
-              section_id: 'NoType',
-              geometry: { coordinates: [] } as any,
+      await service.createMapFeaturesFromValidatedFile('REC123', {
+        features: [
+          {
+            section_id: 'S1',
+            geometry: {
+              type: 'Polygon',
+              coordinates: [
+                [
+                  [0, 0],
+                  [0, 1],
+                  [1, 1],
+                  [0, 0],
+                ],
+              ],
             },
-          ],
-        } as any),
-      ).rejects.toThrow(/No supported geometries were found/);
+          },
+        ],
+      } as any);
+
+      await Promise.resolve();
+
+      expect(warnSpy).toHaveBeenCalledWith(
+        expect.stringContaining(
+          'Automatic Exhibit A generation failed for application_guid=app-guid-auto-fail',
+        ),
+      );
     });
   });
 
   describe('updateMapFeaturesFromValidatedFile (missing feature handling)', () => {
-    it('logs error when amending or retiring a non-existent feature rmf_skey', async () => {
-      prismaMock.$queryRawUnsafe.mockResolvedValueOnce([]); // empty rmfDataQuery result for amendment
-      prismaMock.$queryRawUnsafe.mockResolvedValueOnce([]); // empty rmfDataQuery result for retirement
+    it('treats amended features as new inserts when no active map features exist', async () => {
+      prismaMock.$queryRaw
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([{ max_rmf_skey: 41 }])
+        .mockResolvedValueOnce([{ next: 0 }])
+        .mockResolvedValueOnce([]);
+
+      const insertSpy = vi.spyOn(service as any, 'insertMapFeatureAndGeometry');
+
+      await expect(
+        service.updateGeospatialData('REC123', {
+          newFeatures: [],
+          amendedFeatures: [
+            {
+              section_id: 'Trail-Amended',
+              geometry: {
+                type: 'LineString',
+                coordinates: [
+                  [0, 0],
+                  [1, 1],
+                ],
+              },
+            },
+          ],
+          retiredFeatures: [],
+          submitted_by: 'idir\\tester',
+        } as any),
+      ).resolves.toBeUndefined();
+
+      expect(insertSpy).toHaveBeenCalledTimes(1);
+      expect(insertSpy.mock.calls[0]?.[0]).toBe(42);
+      expect(insertSpy.mock.calls[0]?.[1]).toBe('REC123');
+    });
+
+    it('throws when amending or retiring a non-existent feature', async () => {
+      prismaMock.$queryRaw
+        .mockResolvedValueOnce([{ rmf_skey: 1 }])
+        .mockResolvedValueOnce([{ max_rmf_skey: 41 }])
+        .mockResolvedValueOnce([{ next: 2 }])
+        .mockResolvedValueOnce([]);
 
       const payload: any = {
         amendedFeatures: [
@@ -1691,45 +2219,20 @@ describe('GeospatialService', () => {
 
       await expect(
         service.updateGeospatialData('REC123', payload),
-      ).resolves.toBeUndefined();
+      ).rejects.toThrow(BadRequestException);
     });
 
-    it('logs error for missing amended/retired linear features and retires existing linear rows', async () => {
-      prismaMock.$queryRawUnsafe
-        .mockResolvedValueOnce([])
-        .mockResolvedValueOnce([{ rmf_skey: 77, amendment_id: 1 }]);
-      prismaMock.natural_resource_org_unit.findUnique.mockResolvedValueOnce({
-        org_unit_code: 'DND',
-      });
-      prismaMock.recreation_spatial_submission = {
-        create: vi.fn().mockResolvedValue({
-          application_guid: 'app-guid-1',
-          submission_id: '9999999',
-          tenure_id: 'REC123',
-          org_unit_code: 'DND',
-          status_request_type_code: 'RL',
-          purpose_code: 'A',
-        }),
-        update: vi.fn(),
-      };
-      vi.spyOn(service as any, 'resolveOrgUnitClientInfo').mockResolvedValue({
-        client_number: '00133887',
-        client_name: 'District Manager',
-      });
-      vi.spyOn(service as any, 'buildFeatureRequestElements').mockResolvedValue(
-        [],
-      );
-
-      const errorSpy = vi
-        .spyOn((service as any).logger, 'error')
-        .mockImplementation(() => undefined);
-      const retireSpy = vi.spyOn(service as any, 'retireFeature');
+    it('throws when retiring a non-existent feature without amended entries', async () => {
+      prismaMock.$queryRaw
+        .mockResolvedValueOnce([{ rmf_skey: 1 }])
+        .mockResolvedValueOnce([{ max_rmf_skey: 41 }])
+        .mockResolvedValueOnce([{ next: 2 }])
+        .mockResolvedValueOnce([]);
 
       await expect(
         service.updateGeospatialData('REC123', {
-          amendedFeatures: [
+          retiredFeatures: [
             {
-              section_id: 'MissingLineAmended',
               geometry: {
                 type: 'LineString',
                 coordinates: [
@@ -1737,33 +2240,11 @@ describe('GeospatialService', () => {
                   [1, 1],
                 ],
               },
+              section_id: 'MissingRetiredOnly',
             },
           ],
-          retiredFeatures: [
-            {
-              section_id: 'ExistingLineRetired',
-              geometry: {
-                type: 'LineString',
-                coordinates: [
-                  [2, 2],
-                  [3, 3],
-                ],
-              },
-            },
-          ],
-          submitted_by: 'idir\\tester',
-          recreation_type_code: 'RTE',
         } as any),
-      ).resolves.toBeUndefined();
-
-      expect(errorSpy).toHaveBeenCalledWith(
-        expect.stringContaining('MissingLineAmended'),
-      );
-      expect(retireSpy).toHaveBeenCalledWith(
-        77,
-        'idir\\tester',
-        expect.anything(),
-      );
+      ).rejects.toThrow(BadRequestException);
     });
   });
 

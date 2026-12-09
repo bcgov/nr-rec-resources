@@ -9,7 +9,7 @@ vi.mock('@tanstack/react-router', () => ({
 }));
 
 vi.mock('@/hooks/useAuthorizations', () => ({
-  useAuthorizations: () => ({ canViewFeatureFlag: false, isSuperAdmin: true }),
+  useAuthorizations: () => ({ isSuperAdmin: true }),
 }));
 
 function createPagination() {
@@ -38,8 +38,6 @@ const ROWS: AdminSearchResultRow[] = [
     feeType: 'Reservable',
     definedCampsites: '3',
     closestCommunity: 'Hope',
-    status: 'Open',
-    statusCode: 1,
     visible: true,
     publicAccessStatus: null,
   },

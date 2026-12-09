@@ -18,12 +18,9 @@ const mockFinalizeExhibitAUpload = vi.fn();
 const mockCreateOrGetExhibitAByApplicationGuid = vi.fn();
 const mockUseRecreationResourceAdminApiClient = vi.fn();
 const mockGetPendingRequestAdjudicationReportRaw = vi.fn();
-const mockDownloadUrlAsFile = vi.fn();
-
-vi.mock('@shared/utils', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@shared/utils')>()),
-  downloadUrlAsFile: (...args: any[]) => mockDownloadUrlAsFile(...args),
-}));
+const mockUseFileDownload = vi.fn();
+const mockUseUpdateRecreationResource = vi.fn();
+const mockUseUpdateRecreationResourceMapFeatures = vi.fn();
 
 vi.mock('@tanstack/react-router', () => ({
   Link: ({ children, className }: any) => (
@@ -66,9 +63,9 @@ vi.mock(
 );
 
 vi.mock(
-  '@/services/hooks/recreation-resource-admin/useGetPendingMapFeatureRequests',
+  '@/services/hooks/recreation-resource-admin/useGetMapFeatureRequestsByRecResourceId',
   () => ({
-    useGetPendingMapFeatureRequests: (...args: any[]) =>
+    useGetMapFeatureRequestsByRecResourceId: (...args: any[]) =>
       mockUseGetPendingMapFeatureRequests(...args),
   }),
 );
@@ -95,6 +92,25 @@ vi.mock(
     useFinalizeExhibitAUpload: () => mockFinalizeExhibitAUpload(),
     useCreateOrGetExhibitAByApplicationGuid: () =>
       mockCreateOrGetExhibitAByApplicationGuid(),
+  }),
+);
+
+vi.mock('@/pages/rec-resource-page/hooks/useFileDownload', () => ({
+  useFileDownload: () => mockUseFileDownload(),
+}));
+
+vi.mock(
+  '@/services/hooks/recreation-resource-admin/useUpdateRecreationResource',
+  () => ({
+    useUpdateRecreationResource: () => mockUseUpdateRecreationResource(),
+  }),
+);
+
+vi.mock(
+  '@/services/hooks/recreation-resource-admin/useUpdateRecreationResourceMapFeatures',
+  () => ({
+    useUpdateRecreationResourceMapFeatures: () =>
+      mockUseUpdateRecreationResourceMapFeatures(),
   }),
 );
 
@@ -161,7 +177,6 @@ vi.mock('@/hooks/useAuthorizations', () => ({
   ROLES: {
     VIEWER: 'rst-viewer',
     ADMIN: 'rst-admin',
-    DEVELOPER: 'rst-developer',
   },
   useAuthorizations: () => mockUseAuthorizations(),
 }));
@@ -176,8 +191,13 @@ vi.mock(
 );
 
 vi.mock('@/components/RecResourceSpatial/SpatialSubmissionSection', () => ({
-  SpatialSubmissionSection: () => (
-    <div data-testid="mock-spatial-submission">SpatialSubmissionSection</div>
+  SpatialSubmissionSection: ({ onCancel }: { onCancel?: () => void }) => (
+    <div data-testid="mock-spatial-submission">
+      SpatialSubmissionSection
+      <button type="button" onClick={onCancel}>
+        Cancel create
+      </button>
+    </div>
   ),
 }));
 
@@ -214,9 +234,8 @@ describe('RecResourceGeospatialSection', () => {
     mockUseAuthorizations.mockReturnValue({
       canView: true,
       canEdit: true,
-      canViewFeatureFlag: true,
-      canEditFeatureFlag: true,
       isSuperAdmin: true,
+      canViewAdjudicationReports: true,
     });
 
     mockUseRecResource.mockReturnValue({
@@ -269,6 +288,18 @@ describe('RecResourceGeospatialSection', () => {
       mutateAsync: vi.fn(),
       isPending: false,
     });
+    mockUseFileDownload.mockReturnValue({
+      mutate: vi.fn(),
+      isPending: false,
+    });
+    mockUseUpdateRecreationResource.mockReturnValue({
+      mutateAsync: vi.fn(),
+      isPending: false,
+    });
+    mockUseUpdateRecreationResourceMapFeatures.mockReturnValue({
+      mutateAsync: vi.fn(),
+      isPending: false,
+    });
   });
 
   it('renders header and edit link', () => {
@@ -276,6 +307,20 @@ describe('RecResourceGeospatialSection', () => {
 
     expect(screen.getByText('Geospatial')).toBeDefined();
     expect(screen.getByText('Edit')).toBeDefined();
+  });
+
+  it('hides the edit link and Create new from users who are not super admins', () => {
+    mockUseAuthorizations.mockReturnValue({
+      canView: true,
+      canEdit: true,
+      isSuperAdmin: false,
+      canViewAdjudicationReports: true,
+    });
+
+    render(<RecResourceGeospatialSection />);
+
+    expect(screen.queryByText('Edit')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Create new' })).toBeNull();
   });
 
   it('renders geospatial overview items with formatted coordinates', () => {
@@ -312,7 +357,8 @@ describe('RecResourceGeospatialSection', () => {
 
     render(<RecResourceGeospatialSection />);
 
-    expect(screen.queryByText('Edit')).toBeNull();
+    expect(screen.getByText('Edit')).toBeInTheDocument();
+    expect(screen.getByText('Geospatial')).toBeInTheDocument();
   });
 
   it('renders section with empty fallback when geospatial data is undefined', () => {
@@ -322,14 +368,26 @@ describe('RecResourceGeospatialSection', () => {
 
     render(<RecResourceGeospatialSection />);
 
-    expect(screen.getByText('Geospatial')).toBeDefined();
-    expect(screen.queryByText('Edit')).toBeNull();
+    expect(screen.getByText('Geospatial')).toBeInTheDocument();
+    expect(screen.getByText('Edit')).toBeInTheDocument();
   });
 
   it('renders spatial submissions section', () => {
     render(<RecResourceGeospatialSection />);
     expect(screen.getByText('Spatial submissions')).toBeDefined();
-    expect(screen.getByText('No spatial submissions found.')).toBeDefined();
+    expect(screen.getByText('No spatial submissions yet.')).toBeDefined();
+  });
+
+  it('shows loading alert while pending submissions are loading', () => {
+    mockUseGetPendingMapFeatureRequests.mockReturnValueOnce({
+      data: { data: [], total: 0 },
+      isLoading: true,
+      isFetching: false,
+    });
+
+    render(<RecResourceGeospatialSection />);
+
+    expect(screen.getByText('Loading spatial submissions...')).toBeDefined();
   });
 
   it('does not render RecResourceLocationSection when recResource is null', () => {
@@ -395,6 +453,15 @@ describe('RecResourceGeospatialSection', () => {
         longitude: -123.65,
         total_length_km: 41.103,
         right_of_way_m: 15,
+        spatial_feature_geometry: [
+          JSON.stringify({
+            type: 'LineString',
+            coordinates: [
+              [500000, 5480000],
+              [500100, 5480100],
+            ],
+          }),
+        ],
       },
     });
 
@@ -436,18 +503,26 @@ describe('RecResourceGeospatialSection', () => {
     );
   });
 
-  it('downloads the exhibit A PDF with a clean file name', async () => {
-    mockDownloadUrlAsFile.mockResolvedValue(undefined);
-    mockUseGetPendingMapFeatureRequests.mockReturnValue({
+  it('shows only the SNCSC link to users who cannot view adjudication reports', () => {
+    vi.stubEnv('VITE_SNCSC_WEB_URL', 'https://example.gov.bc.ca/sncsc-web/');
+    mockUseAuthorizations.mockReturnValue({
+      canView: true,
+      canEdit: false,
+      isSuperAdmin: false,
+      canViewAdjudicationReports: false,
+    });
+    mockUseGetPendingMapFeatureRequests.mockReturnValueOnce({
       data: {
         data: [
           {
-            submission_id: 'SUB-9',
+            submission_id: 'SUB-1',
+            application_guid: 'app-guid-1',
             rec_resource_id: 'REC0001',
             amend_status_code: 'PND',
             feature_count: 1,
             geometry_types: ['Point'],
-            exhibit_a_url: 'https://bucket.example.com/exhibit-a.pdf',
+            status_request_guid: 'guid-123',
+            adjudication_report: 'available',
           },
         ],
         total: 1,
@@ -456,30 +531,23 @@ describe('RecResourceGeospatialSection', () => {
 
     render(<RecResourceGeospatialSection />);
 
-    fireEvent.click(screen.getByRole('link', { name: /Download/i }));
-
-    await waitFor(() =>
-      expect(mockDownloadUrlAsFile).toHaveBeenCalledWith(
-        'https://bucket.example.com/exhibit-a.pdf',
-        'docs.sitesandtrailsbc.REC0001.exhibit-a.sub-9.pdf',
-      ),
-    );
+    expect(screen.getByRole('link', { name: /SNCSC Link/i })).toBeDefined();
+    expect(screen.queryByRole('button', { name: /Adj.Report/i })).toBeNull();
   });
 
-  it('opens the exhibit A url when the download fails', async () => {
-    mockDownloadUrlAsFile.mockRejectedValue(new Error('cors'));
-    const openSpy = vi.spyOn(window, 'open').mockReturnValue(null);
-    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
-    mockUseGetPendingMapFeatureRequests.mockReturnValue({
+  it('uses SNCSC_WEB_URL fallback when VITE_SNCSC_WEB_URL is not set', () => {
+    vi.stubEnv('VITE_SNCSC_WEB_URL', '');
+    vi.stubEnv('SNCSC_WEB_URL', 'https://fallback.gov.bc.ca/sncsc/');
+    mockUseGetPendingMapFeatureRequests.mockReturnValueOnce({
       data: {
         data: [
           {
-            submission_id: 'SUB-10',
+            submission_id: 'SUB-FALLBACK',
             rec_resource_id: 'REC0001',
             amend_status_code: 'PND',
             feature_count: 1,
             geometry_types: ['Point'],
-            exhibit_a_url: 'https://other.example.com/report.pdf',
+            status_request_guid: 'guid-fallback',
           },
         ],
         total: 1,
@@ -488,17 +556,11 @@ describe('RecResourceGeospatialSection', () => {
 
     render(<RecResourceGeospatialSection />);
 
-    fireEvent.click(screen.getByRole('link', { name: /Download/i }));
-
-    await waitFor(() =>
-      expect(openSpy).toHaveBeenCalledWith(
-        'https://other.example.com/report.pdf',
-        '_blank',
-        'noopener,noreferrer',
-      ),
+    const sncscLink = screen.getByRole('link', { name: /SNCSC Link/i });
+    expect(sncscLink).toHaveAttribute(
+      'href',
+      'https://fallback.gov.bc.ca/sncsc/guid-fallback',
     );
-    openSpy.mockRestore();
-    errorSpy.mockRestore();
   });
 
   it('renders reference placeholder when status_request_guid is missing', () => {
@@ -557,6 +619,51 @@ describe('RecResourceGeospatialSection', () => {
     expect(screen.getByText('RETIRE')).toBeDefined();
   });
 
+  it('maps NEW purpose code to NEW badge', () => {
+    mockUseGetPendingMapFeatureRequests.mockReturnValueOnce({
+      data: {
+        data: [
+          {
+            submission_id: 'SUB-NEW',
+            rec_resource_id: 'REC0001',
+            amend_status_code: 'PND',
+            purpose_code: 'n',
+            feature_count: 1,
+            geometry_types: ['Polygon'],
+          },
+        ],
+        total: 1,
+      },
+    });
+
+    render(<RecResourceGeospatialSection />);
+    expect(screen.getByText('NEW')).toBeInTheDocument();
+  });
+
+  it('renders fallback dashes for unknown status and purpose', () => {
+    mockUseGetPendingMapFeatureRequests.mockReturnValueOnce({
+      data: {
+        data: [
+          {
+            submission_id: 'SUB-UNKNOWN',
+            rec_resource_id: 'REC0001',
+            amend_status_code: null,
+            purpose_code: null,
+            feature_count: 1,
+            geometry_types: ['Polygon'],
+          },
+        ],
+        total: 1,
+      },
+    });
+
+    render(<RecResourceGeospatialSection />);
+
+    const row = screen.getByText('SUB-UNKNOWN').closest('tr');
+    expect(row).toBeTruthy();
+    expect(within(row!).getAllByText('-').length).toBeGreaterThan(1);
+  });
+
   it('shows compact create form after clicking Create new', () => {
     render(<RecResourceGeospatialSection />);
 
@@ -565,12 +672,54 @@ describe('RecResourceGeospatialSection', () => {
     expect(screen.getByTestId('mock-spatial-submission')).toBeDefined();
   });
 
+  it('disables Create new when there is already a pending spatial submission', () => {
+    mockUseGetPendingMapFeatureRequests.mockReturnValueOnce({
+      data: {
+        data: [
+          {
+            submission_id: 'SUB-PENDING-ONLY',
+            rec_resource_id: 'REC0001',
+            amend_status_code: 'PND',
+            feature_count: 1,
+            geometry_types: ['Polygon'],
+          },
+        ],
+        total: 1,
+      },
+      isLoading: false,
+      isFetching: false,
+    });
+
+    render(<RecResourceGeospatialSection />);
+
+    const createButton = screen.getByRole('button', { name: 'Create new' });
+    expect(createButton).toBeDisabled();
+    expect(
+      screen.getByText(
+        /A pending spatial submission already exists\. Wait until it is processed before creating a new request\./i,
+      ),
+    ).toBeInTheDocument();
+
+    fireEvent.click(createButton);
+    expect(screen.queryByTestId('mock-spatial-submission')).toBeNull();
+  });
+
+  it('closes compact create form when child calls onCancel', () => {
+    render(<RecResourceGeospatialSection />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Create new' }));
+    expect(screen.getByTestId('mock-spatial-submission')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel create' }));
+    expect(
+      screen.queryByTestId('mock-spatial-submission'),
+    ).not.toBeInTheDocument();
+  });
+
   it('disables upload and regenerate actions for non-super-admin users', () => {
     mockUseAuthorizations.mockReturnValue({
       canView: true,
       canEdit: true,
-      canViewFeatureFlag: true,
-      canEditFeatureFlag: true,
       isSuperAdmin: false,
     });
     mockUseGetPendingMapFeatureRequests.mockReturnValue({
@@ -592,6 +741,37 @@ describe('RecResourceGeospatialSection', () => {
     render(<RecResourceGeospatialSection />);
 
     expect(screen.getByRole('button', { name: /Upload/i })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /Regenerate/i })).toBeDisabled();
+  });
+
+  it('disables Exhibit A upload and regenerate for rejected submissions', () => {
+    mockUseAuthorizations.mockReturnValue({
+      canView: true,
+      canEdit: true,
+      isSuperAdmin: true,
+      canViewSensitiveInfo: true,
+    });
+    mockUseGetPendingMapFeatureRequests.mockReturnValue({
+      data: {
+        data: [
+          {
+            submission_id: 'SUB-REJECTED',
+            application_guid: 'app-guid-rejected',
+            rec_resource_id: 'REC0001',
+            amend_status_code: 'REJ',
+            feature_count: 1,
+            geometry_types: ['Polygon'],
+          },
+        ],
+        total: 1,
+      },
+    });
+
+    render(<RecResourceGeospatialSection />);
+
+    expect(
+      screen.getByRole('button', { name: /Upload Exhibit A/i }),
+    ).toBeDisabled();
     expect(screen.getByRole('button', { name: /Regenerate/i })).toBeDisabled();
   });
 
@@ -657,6 +837,7 @@ describe('RecResourceGeospatialSection', () => {
     expect(presignMutate).toHaveBeenCalledWith({
       recResourceId: 'REC0001',
       fileName: 'report.pdf',
+      applicationGuid: 'app-guid-6',
     });
     expect(global.fetch).toHaveBeenCalledWith(
       'https://example.com/presign',
@@ -667,11 +848,92 @@ describe('RecResourceGeospatialSection', () => {
     );
     expect(finalizeMutate).toHaveBeenCalledWith({
       recResourceId: 'REC0001',
+      application_guid: 'app-guid-6',
       submission_id: 'SUB-6',
       document_id: 'doc-1',
       file_name: 'report',
       extension: 'pdf',
-      file_size: expect.any(Number),
+      file_size: 7,
+    });
+  });
+
+  it('supports upload modal filename editing and cancel action', () => {
+    mockUseGetPendingMapFeatureRequests.mockReturnValue({
+      data: {
+        data: [
+          {
+            submission_id: 'SUB-CANCEL',
+            rec_resource_id: 'REC0001',
+            application_guid: 'app-guid-cancel',
+            amend_status_code: 'PND',
+            feature_count: 1,
+            geometry_types: ['Point'],
+          },
+        ],
+        total: 1,
+      },
+    });
+
+    render(<RecResourceGeospatialSection />);
+
+    fireEvent.click(screen.getByRole('button', { name: /Upload Exhibit A/i }));
+    fireEvent.change(screen.getByLabelText('Upload Exhibit A document'), {
+      target: {
+        files: [new File(['x'], 'cancel.pdf', { type: 'application/pdf' })],
+      },
+    });
+
+    fireEvent.change(screen.getByLabelText('document-file-name-input'), {
+      target: { value: 'renamed-exhibit-a' },
+    });
+    expect(
+      (screen.getByLabelText('document-file-name-input') as HTMLInputElement)
+        .value,
+    ).toBe('renamed-exhibit-a');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel upload' }));
+    expect(
+      screen.queryByTestId('mock-document-upload-modal'),
+    ).not.toBeInTheDocument();
+  });
+
+  it('returns early when upload is confirmed with an empty file name', async () => {
+    const presignMutate = vi.fn();
+    mockPresignExhibitAUpload.mockReturnValue({
+      mutateAsync: presignMutate,
+      isPending: false,
+    });
+    mockUseGetPendingMapFeatureRequests.mockReturnValue({
+      data: {
+        data: [
+          {
+            submission_id: 'SUB-NAME',
+            rec_resource_id: 'REC0001',
+            application_guid: 'app-guid-name',
+            amend_status_code: 'PND',
+            feature_count: 1,
+            geometry_types: ['Point'],
+          },
+        ],
+        total: 1,
+      },
+    });
+
+    render(<RecResourceGeospatialSection />);
+    fireEvent.click(screen.getByRole('button', { name: /Upload Exhibit A/i }));
+    fireEvent.change(screen.getByLabelText('Upload Exhibit A document'), {
+      target: {
+        files: [new File(['x'], 'empty-name.pdf', { type: 'application/pdf' })],
+      },
+    });
+    fireEvent.change(screen.getByLabelText('document-file-name-input'), {
+      target: { value: '' },
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm upload' }));
+
+    await waitFor(() => {
+      expect(presignMutate).not.toHaveBeenCalled();
     });
   });
 
@@ -705,6 +967,7 @@ describe('RecResourceGeospatialSection', () => {
         data: [
           {
             submission_id: 'SUB-7',
+            application_guid: 'app-guid-7',
             rec_resource_id: 'REC0001',
             amend_status_code: 'PND',
             feature_count: 1,
@@ -757,7 +1020,7 @@ describe('RecResourceGeospatialSection', () => {
             submission_id: 'SUB-8',
             application_guid: 'app-guid-8',
             rec_resource_id: 'REC0001',
-            amend_status_code: 'APPROVED_NEW',
+            amend_status_code: 'APP',
             feature_count: 1,
             geometry_types: ['Polygon'],
             requested_at: '2026-11-01T12:00:00Z',
@@ -795,6 +1058,300 @@ describe('RecResourceGeospatialSection', () => {
       orientation: 'L',
       scale: 10000,
     });
+  });
+
+  it('supports portrait orientation selection when regenerating', async () => {
+    const regenerateMutate = vi.fn().mockResolvedValue({
+      pdfUrl: 'https://example.com/regenerated-portrait.pdf',
+    });
+
+    mockCreateOrGetExhibitAByApplicationGuid.mockReturnValue({
+      mutateAsync: regenerateMutate,
+      isPending: false,
+    });
+
+    mockUseGetPendingMapFeatureRequests.mockReturnValue({
+      data: {
+        data: [
+          {
+            submission_id: 'SUB-PORTRAIT',
+            application_guid: 'app-guid-portrait',
+            rec_resource_id: 'REC0001',
+            amend_status_code: 'PND',
+            feature_count: 1,
+            geometry_types: ['Polygon'],
+            requested_at: '2026-11-02T12:00:00Z',
+          },
+        ],
+      },
+    });
+
+    render(<RecResourceGeospatialSection />);
+
+    fireEvent.click(screen.getByRole('button', { name: /Regenerate/i }));
+    const modal = screen.getByRole('dialog');
+
+    fireEvent.change(within(modal).getAllByRole('combobox')[0], {
+      target: { value: 'B' },
+    });
+    fireEvent.click(within(modal).getByLabelText('Portrait'));
+    fireEvent.change(within(modal).getAllByRole('combobox')[1], {
+      target: { value: '15000' },
+    });
+    fireEvent.click(within(modal).getByRole('button', { name: 'Regenerate' }));
+
+    await waitFor(() => {
+      expect(regenerateMutate).toHaveBeenCalledWith(
+        expect.objectContaining({ orientation: 'P', scale: 15000 }),
+      );
+    });
+  });
+
+  it('shows notification when exhibit A regeneration fails', async () => {
+    const regenerateMutate = vi
+      .fn()
+      .mockRejectedValue(new Error('regen-failed'));
+    mockCreateOrGetExhibitAByApplicationGuid.mockReturnValue({
+      mutateAsync: regenerateMutate,
+      isPending: false,
+    });
+    mockUseGetPendingMapFeatureRequests.mockReturnValue({
+      data: {
+        data: [
+          {
+            submission_id: 'SUB-REGEN-ERR',
+            application_guid: 'app-guid-regen-err',
+            rec_resource_id: 'REC0001',
+            amend_status_code: 'PND',
+            feature_count: 1,
+            geometry_types: ['Polygon'],
+          },
+        ],
+        total: 1,
+      },
+    });
+
+    const consoleErrorSpy = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => {});
+
+    render(<RecResourceGeospatialSection />);
+    fireEvent.click(screen.getByRole('button', { name: /Regenerate/i }));
+    const modal = screen.getByRole('dialog');
+    fireEvent.change(within(modal).getAllByRole('combobox')[0], {
+      target: { value: 'A' },
+    });
+    fireEvent.click(within(modal).getByLabelText('Landscape'));
+    fireEvent.change(within(modal).getAllByRole('combobox')[1], {
+      target: { value: '10000' },
+    });
+    fireEvent.click(within(modal).getByRole('button', { name: 'Regenerate' }));
+
+    await waitFor(() => {
+      expect(mockAddErrorNotification).toHaveBeenCalledWith(
+        'Failed to regenerate Exhibit A. Please try again.',
+      );
+    });
+    expect(mockRemoveNotification).toHaveBeenCalledWith(
+      'regen-exhibit-a-app-guid-regen-err',
+    );
+    consoleErrorSpy.mockRestore();
+  });
+
+  it('closes regenerate modal when cancel is clicked while not pending', () => {
+    mockUseGetPendingMapFeatureRequests.mockReturnValue({
+      data: {
+        data: [
+          {
+            submission_id: 'SUB-CANCEL-MODAL',
+            application_guid: 'app-guid-cancel-modal',
+            rec_resource_id: 'REC0001',
+            amend_status_code: 'PND',
+            feature_count: 1,
+            geometry_types: ['Polygon'],
+          },
+        ],
+      },
+    });
+
+    render(<RecResourceGeospatialSection />);
+    fireEvent.click(screen.getByRole('button', { name: /Regenerate/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+
+    return waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+  });
+
+  it('keeps regenerate modal open when pending and cancel is clicked', () => {
+    const regenerateMutationState = {
+      mutateAsync: vi.fn(),
+      isPending: false,
+    };
+    mockCreateOrGetExhibitAByApplicationGuid.mockImplementation(
+      () => regenerateMutationState,
+    );
+    mockUseGetPendingMapFeatureRequests.mockReturnValue({
+      data: {
+        data: [
+          {
+            submission_id: 'SUB-PENDING',
+            application_guid: 'app-guid-pending',
+            rec_resource_id: 'REC0001',
+            amend_status_code: 'PND',
+            feature_count: 1,
+            geometry_types: ['Polygon'],
+          },
+        ],
+      },
+    });
+
+    render(<RecResourceGeospatialSection />);
+
+    fireEvent.click(screen.getByRole('button', { name: /Regenerate/i }));
+    const modal = screen.getByRole('dialog');
+
+    regenerateMutationState.isPending = true;
+    fireEvent.change(within(modal).getAllByRole('combobox')[0], {
+      target: { value: 'A' },
+    });
+
+    const updatedModal = screen.getByRole('dialog');
+    fireEvent.click(
+      within(updatedModal).getByRole('button', { name: 'Cancel' }),
+    );
+
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+
+  it('falls back to opening a new tab when popup was blocked/closed', async () => {
+    const windowOpenMock = vi
+      .spyOn(window, 'open')
+      .mockReturnValueOnce({ closed: true } as Window)
+      .mockReturnValueOnce(null);
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:report-fallback');
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+
+    mockUseGetPendingMapFeatureRequests.mockReturnValue({
+      data: {
+        data: [
+          {
+            submission_id: 'SUB-FALLBACK-POPUP',
+            application_guid: 'app-guid-fallback-popup',
+            rec_resource_id: 'REC0001',
+            amend_status_code: 'PND',
+            feature_count: 1,
+            geometry_types: ['Polygon'],
+            adjudication_report: 'available',
+          },
+        ],
+      },
+    });
+
+    render(<RecResourceGeospatialSection />);
+
+    fireEvent.click(screen.getByRole('button', { name: /Adj.Report/i }));
+
+    await waitFor(() => {
+      expect(windowOpenMock).toHaveBeenNthCalledWith(
+        2,
+        'blob:report-fallback',
+        '_blank',
+        'noopener,noreferrer',
+      );
+    });
+
+    windowOpenMock.mockRestore();
+  });
+
+  it('shows notification when adjudication report fetch fails', async () => {
+    const popupStub = {
+      closed: false,
+      location: { replace: vi.fn() },
+      close: vi.fn(),
+    };
+    vi.spyOn(window, 'open').mockReturnValue(popupStub as unknown as Window);
+    mockGetPendingRequestAdjudicationReportRaw.mockResolvedValueOnce({
+      raw: {
+        ok: true,
+        status: 200,
+        statusText: 'OK',
+        arrayBuffer: vi.fn().mockResolvedValue(new ArrayBuffer(0)),
+        text: vi.fn().mockResolvedValue(''),
+      },
+    });
+
+    const consoleErrorSpy = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => {});
+
+    mockUseGetPendingMapFeatureRequests.mockReturnValue({
+      data: {
+        data: [
+          {
+            submission_id: 'SUB-EMPTY-PDF',
+            application_guid: 'app-guid-empty-pdf',
+            rec_resource_id: 'REC0001',
+            amend_status_code: 'PND',
+            feature_count: 1,
+            geometry_types: ['Polygon'],
+            adjudication_report: 'available',
+          },
+        ],
+      },
+    });
+
+    render(<RecResourceGeospatialSection />);
+    fireEvent.click(screen.getByRole('button', { name: /Adj.Report/i }));
+
+    await waitFor(() => {
+      expect(mockAddErrorNotification).toHaveBeenCalledWith(
+        'Unable to open adjudication report. Please try again.',
+      );
+    });
+    expect(popupStub.close).toHaveBeenCalled();
+
+    consoleErrorSpy.mockRestore();
+  });
+
+  it('shows notification when adjudication report API returns non-ok status', async () => {
+    mockGetPendingRequestAdjudicationReportRaw.mockResolvedValueOnce({
+      raw: {
+        ok: false,
+        status: 500,
+        statusText: 'Server Error',
+        text: vi.fn().mockResolvedValue('bad response'),
+      },
+    });
+    const consoleErrorSpy = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => {});
+
+    mockUseGetPendingMapFeatureRequests.mockReturnValue({
+      data: {
+        data: [
+          {
+            submission_id: 'SUB-RAW-ERR',
+            application_guid: 'app-guid-raw-err',
+            rec_resource_id: 'REC0001',
+            amend_status_code: 'PND',
+            feature_count: 1,
+            geometry_types: ['Polygon'],
+            adjudication_report: 'available',
+          },
+        ],
+      },
+    });
+
+    render(<RecResourceGeospatialSection />);
+    fireEvent.click(screen.getByRole('button', { name: /Adj.Report/i }));
+
+    await waitFor(() => {
+      expect(mockAddErrorNotification).toHaveBeenCalledWith(
+        'Unable to open adjudication report. Please try again.',
+      );
+    });
+    consoleErrorSpy.mockRestore();
   });
 
   it('fetches adjudication report through the admin API client', async () => {
@@ -839,10 +1396,208 @@ describe('RecResourceGeospatialSection', () => {
     const requestInitOverride =
       mockGetPendingRequestAdjudicationReportRaw.mock.calls[0]?.[1];
     expect(requestInitOverride).toBeTypeOf('function');
-    expect(
-      requestInitOverride({ init: { headers: {} } }).headers,
-    ).toMatchObject({
+    const overriddenRequest = await requestInitOverride({
+      init: { headers: {} },
+    });
+    expect(overriddenRequest.headers).toMatchObject({
       Accept: 'application/pdf, application/octet-stream',
     });
+  });
+
+  it('prefers exhibit doc URL over non-absolute row URL and supports download', () => {
+    const downloadMutate = vi.fn();
+    mockUseFileDownload.mockReturnValue({
+      mutate: downloadMutate,
+      isPending: false,
+    });
+    mockUseGetExhibitADocs.mockReturnValueOnce({
+      data: [
+        {
+          submission_id: 'SUB-URL',
+          application_guid: 'app-guid-url',
+          url: 'https://example.com/exhibit-a-doc.pdf',
+        },
+      ],
+    });
+    mockUseGetPendingMapFeatureRequests.mockReturnValueOnce({
+      data: {
+        data: [
+          {
+            submission_id: 'SUB-URL',
+            application_guid: 'app-guid-url',
+            rec_resource_id: 'REC0001',
+            amend_status_code: 'PND',
+            feature_count: 1,
+            geometry_types: ['Polygon'],
+            exhibit_a_url: '/relative-only.pdf',
+          },
+        ],
+        total: 1,
+      },
+    });
+
+    render(<RecResourceGeospatialSection />);
+
+    const viewLink = screen.getByRole('link', { name: /View/i });
+    expect(viewLink).toHaveAttribute(
+      'href',
+      'https://example.com/exhibit-a-doc.pdf',
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /Download/i }));
+    expect(downloadMutate).toHaveBeenCalledWith({
+      file: expect.objectContaining({
+        url: 'https://example.com/exhibit-a-doc.pdf',
+        extension: 'pdf',
+      }),
+      recResourceId: 'REC0001',
+    });
+  });
+
+  it('uses row exhibit_a_url when it is absolute and no exhibit doc match exists', () => {
+    mockUseGetExhibitADocs.mockReturnValueOnce({ data: [] });
+    mockUseGetPendingMapFeatureRequests.mockReturnValueOnce({
+      data: {
+        data: [
+          {
+            submission_id: 'SUB-ABS',
+            application_guid: 'app-guid-abs',
+            rec_resource_id: 'REC0001',
+            amend_status_code: 'PND',
+            feature_count: 1,
+            geometry_types: ['Polygon'],
+            exhibit_a_url: 'https://example.com/from-row.pdf',
+          },
+        ],
+        total: 1,
+      },
+    });
+
+    render(<RecResourceGeospatialSection />);
+
+    const viewLink = screen.getByRole('link', { name: /View/i });
+    expect(viewLink).toHaveAttribute(
+      'href',
+      'https://example.com/from-row.pdf',
+    );
+  });
+
+  it('falls back to exhibit doc matched by application_guid when submission_id does not match', () => {
+    mockUseGetExhibitADocs.mockReturnValueOnce({
+      data: [
+        {
+          submission_id: 'SUB-DIFFERENT',
+          application_guid: 'app-guid-fallback-match',
+          url: 'https://example.com/by-application-guid.pdf',
+        },
+      ],
+    });
+    mockUseGetPendingMapFeatureRequests.mockReturnValueOnce({
+      data: {
+        data: [
+          {
+            submission_id: 'SUB-NOMATCH',
+            application_guid: 'app-guid-fallback-match',
+            rec_resource_id: 'REC0001',
+            amend_status_code: 'PND',
+            feature_count: 1,
+            geometry_types: ['Polygon'],
+            exhibit_a_url: 'not-an-absolute-url',
+          },
+        ],
+      },
+    });
+
+    render(<RecResourceGeospatialSection />);
+    const viewLink = screen.getByRole('link', { name: /View/i });
+    expect(viewLink).toHaveAttribute(
+      'href',
+      'https://example.com/by-application-guid.pdf',
+    );
+  });
+
+  it('sorts spatial submissions by requested_at descending', () => {
+    mockUseGetPendingMapFeatureRequests.mockReturnValueOnce({
+      data: {
+        data: [
+          {
+            submission_id: 'SUB-OLD',
+            rec_resource_id: 'REC0001',
+            amend_status_code: 'PND',
+            feature_count: 1,
+            geometry_types: ['Polygon'],
+            requested_at: '2026-11-14T10:00:00.000Z',
+          },
+          {
+            submission_id: 'SUB-NEW',
+            rec_resource_id: 'REC0001',
+            amend_status_code: 'PND',
+            feature_count: 1,
+            geometry_types: ['Polygon'],
+            requested_at: '2026-11-16T10:00:00.000Z',
+          },
+        ],
+      },
+    });
+
+    render(<RecResourceGeospatialSection />);
+
+    const rows = screen
+      .getAllByRole('row')
+      .filter((row) => row.textContent?.includes('SUB-'));
+    expect(rows[0]).toHaveTextContent('SUB-NEW');
+    expect(rows[1]).toHaveTextContent('SUB-OLD');
+  });
+
+  it('disables create action while submissions are loading or fetching', () => {
+    mockUseGetPendingMapFeatureRequests.mockReturnValueOnce({
+      data: { data: [], total: 0 },
+      isLoading: false,
+      isFetching: true,
+    });
+
+    render(<RecResourceGeospatialSection />);
+
+    expect(screen.getByRole('button', { name: 'Create new' })).toBeDisabled();
+  });
+
+  it('opens unarchive options for archived resources and can continue to upload flow', () => {
+    mockUseRecResource.mockReturnValueOnce({
+      rec_resource_id: 'REC0001',
+      recResource: {
+        rec_status_code: 'AR',
+        rec_resource_type_code: 'RTE',
+        updated_at: '2026-11-15T12:00:00.000Z',
+      },
+      isLoading: false,
+      error: undefined,
+    });
+    mockUseGetRecreationResourceGeospatial.mockReturnValueOnce({
+      data: {
+        spatial_feature_geometry: [
+          JSON.stringify({
+            type: 'LineString',
+            coordinates: [
+              [1000000, 475000],
+              [1005000, 480000],
+            ],
+          }),
+        ],
+      },
+    });
+
+    render(<RecResourceGeospatialSection />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Unarchive' }));
+    expect(
+      screen.getByText('How do you want to restore this file?'),
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Continue to upload' }));
+
+    expect(screen.getByTestId('mock-spatial-submission')).toBeInTheDocument();
+    expect(
+      screen.queryByText('How do you want to restore this file?'),
+    ).not.toBeInTheDocument();
   });
 });

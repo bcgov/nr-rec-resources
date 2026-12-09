@@ -21,6 +21,34 @@ describe('ExportService', () => {
     service = new ExportService(exportRepository, userContext as any);
   });
 
+  describe('listDatasets', () => {
+    it('returns datasets sorted alphabetically by label', () => {
+      const result = service.listDatasets();
+      const labels = result.datasets.map((dataset) => dataset.label);
+
+      expect(labels).toEqual([...labels].sort((a, b) => a.localeCompare(b)));
+    });
+
+    it('does not include the old STRUCTURE_COUNT warning on RST datasets', () => {
+      const result = service.listDatasets();
+      const idsWithoutWarning = new Set([
+        'fee-list',
+        'campsite-list',
+        'access-list',
+        'activities-list',
+      ]);
+
+      const impacted = result.datasets.filter((dataset) =>
+        idsWithoutWarning.has(dataset.id as ExportDatasetId),
+      );
+
+      expect(impacted).toHaveLength(idsWithoutWarning.size);
+      expect(impacted.every((dataset) => dataset.info === undefined)).toBe(
+        true,
+      );
+    });
+  });
+
   describe('getPreview', () => {
     it('returns columns from the first row and preserves rows', async () => {
       const rows = [
@@ -82,6 +110,7 @@ describe('ExportService', () => {
           ESTIMATED_REPAIR_COST: '999',
           ACTUAL_REPAIR_COST: '850',
           ACTUAL_VALUE: '1200',
+          DEFAULT_VALUE: '1100',
           STATUS: 'Open',
         },
       ]);
@@ -111,6 +140,7 @@ describe('ExportService', () => {
           ESTIMATED_REPAIR_COST: '999',
           ACTUAL_REPAIR_COST: '850',
           ACTUAL_VALUE: '1200',
+          DEFAULT_VALUE: '1100',
         },
       ]);
 
@@ -125,6 +155,7 @@ describe('ExportService', () => {
         'ESTIMATED_REPAIR_COST',
         'ACTUAL_REPAIR_COST',
         'ACTUAL_VALUE',
+        'DEFAULT_VALUE',
       ]);
     });
   });
@@ -145,18 +176,18 @@ describe('ExportService', () => {
       ]);
 
       const result = await service.getDownload({
-        dataset: 'fee-list-fta',
+        dataset: 'fee-list',
         district: 'D01',
         resourceType: 'CABIN',
       });
 
       expect(exportRepository.getDownloadRows).toHaveBeenCalledWith({
-        dataset: 'fee-list-fta',
+        dataset: 'fee-list',
         district: 'D01',
         resourceType: 'CABIN',
       });
       expect(result.fileName).toBe(
-        'exports.sitesandtrailsbc.fee-list-fta.2026-03-03.csv',
+        'exports.sitesandtrailsbc.fee-list.2026-03-03.csv',
       );
       expect(result.csv).toBe(
         [

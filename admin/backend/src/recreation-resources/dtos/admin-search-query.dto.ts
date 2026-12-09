@@ -182,6 +182,17 @@ export class AdminSearchQueryDto {
   established?: string;
 
   @ApiPropertyOptional({
+    description: 'Website visibility flags (true = visible, false = hidden)',
+    type: [String],
+    example: ['true', 'false'],
+  })
+  @Transform(transformStringArrayQueryParam)
+  @IsOptional()
+  @IsArray()
+  @IsIn(['true', 'false'], { each: true })
+  display_on_public_site?: string[];
+
+  @ApiPropertyOptional({
     description: 'Public access status group labels',
     type: [String],
     example: ['Open', 'Closed'],

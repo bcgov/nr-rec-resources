@@ -118,12 +118,14 @@ export function validateAdminSearch(
     type: getSearchFilterTokenList(search.type),
     district: getSearchFilterTokenList(search.district),
     activities: getSearchFilterTokenList(search.activities),
-    status: getSearchFilterTokenList(search.status),
     establishment_date_from: getOptionalToken(search.establishment_date_from),
     establishment_date_to: getOptionalToken(search.establishment_date_to),
     access: getSearchFilterTokenList(search.access),
     established: getOptionalToken(search.established),
     closestCommunity: getSearchFilterTokenList(search.closestCommunity),
+    visibleOnWebsite: getOptionalToken(
+      search.visibleOnWebsite ?? search.websiteVisibility,
+    ),
     publicAccessStatus: getSearchFilterTokenList(search.publicAccessStatus),
     recStatus: getSearchFilterTokenList(search.recStatus),
   });
@@ -148,9 +150,9 @@ export function resolveAdminSearchRouteState(
     type: searchFilterTokenList(search.type),
     district: searchFilterTokenList(search.district),
     activities: searchFilterTokenList(search.activities),
-    status: searchFilterTokenList(search.status),
     access: searchFilterTokenList(search.access),
     closestCommunity: searchFilterTokenList(search.closestCommunity),
+    visibleOnWebsite: search.visibleOnWebsite,
     publicAccessStatus: searchFilterTokenList(search.publicAccessStatus),
     recStatus: searchFilterTokenList(search.recStatus),
   };

@@ -4,6 +4,7 @@ import {
   IsArray,
   IsBoolean,
   IsDate,
+  IsIn,
   IsNotEmpty,
   IsNumber,
   IsOptional,
@@ -107,6 +108,16 @@ export class UpdateRecreationResourceDto {
   status_code?: number;
 
   @ApiPropertyOptional({
+    description: 'File status code (AR = Archived, HI = Issued)',
+    example: 'HI',
+    enum: ['AR', 'HI'],
+  })
+  @IsOptional()
+  @IsString()
+  @IsIn(['AR', 'HI'])
+  rec_status_code?: 'AR' | 'HI';
+
+  @ApiPropertyOptional({
     description: 'District code (recreation district)',
     example: 'CHWK',
     nullable: true,
@@ -189,4 +200,16 @@ export class UpdateRecreationResourceDto {
   @Type(() => Date)
   @IsDate()
   last_hzrd_tree_assess_date?: Date | null;
+
+  @ApiPropertyOptional({
+    description: 'User days code (recreation user days)',
+    example: '1K',
+    nullable: true,
+    type: String,
+    maxLength: 3,
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(3)
+  recreation_user_days_code?: string | null;
 }

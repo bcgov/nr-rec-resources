@@ -12,14 +12,15 @@ import { ExportPreviewRow, ExportRepository } from './export.repository';
 /**
  * CSV export columns that must not be visible to IDIR viewer-only users.
  * CLIENT_NUMBER contains agreement holder identity information.
- * ESTIMATED_REPAIR_COST, ACTUAL_REPAIR_COST, and ACTUAL_VALUE (the asset's
- * own monetary value) are financial fields restricted to higher roles.
+ * ESTIMATED_REPAIR_COST, ACTUAL_REPAIR_COST, ACTUAL_VALUE, and DEFAULT_VALUE
+ * are financial fields restricted to higher roles.
  */
 const VIEWER_REDACTED_COLUMNS = new Set([
   'CLIENT_NUMBER',
   'ESTIMATED_REPAIR_COST',
   'ACTUAL_REPAIR_COST',
   'ACTUAL_VALUE',
+  'DEFAULT_VALUE',
 ]);
 
 interface ExportDownloadResult {
@@ -38,7 +39,9 @@ export class ExportService {
 
   listDatasets(): ListExportDatasetsResponseDto {
     return {
-      datasets: ALL_EXPORT_DATASETS,
+      datasets: [...ALL_EXPORT_DATASETS].sort((a, b) =>
+        a.label.localeCompare(b.label),
+      ),
     };
   }
 

@@ -16,6 +16,7 @@ import {
   parseOptionalRepairNumber,
   RepairAddForm,
   RepairExpandToggle,
+  type RepairFormState,
 } from './repairShared';
 import { isValidStationValue, STATION_COORDINATE_ERROR } from './trailStations';
 import type { AssetRepair, RepairCode } from './types';
@@ -35,6 +36,9 @@ interface AssetCardRepairsEditProps {
   ) => void;
   /** Called when a station value becomes (in)valid so the parent can block Save */
   onValidationChange?: (hasErrors: boolean) => void;
+  /** Mirrors the unsaved add-repair form (null when closed) so the parent Save can create it */
+  onNewRepairChange?: (assetId: number, form: RepairFormState | null) => void;
+  saveAttemptCount?: number;
 }
 
 type StationField = 'trail_segment_start' | 'trail_segment_end';
@@ -67,6 +71,8 @@ export function AssetCardRepairsEdit({
   isTrailAsset = false,
   onRepairChange,
   onValidationChange,
+  onNewRepairChange,
+  saveAttemptCount = 0,
 }: AssetCardRepairsEditProps) {
   const [isExpanded, setIsExpanded] = useState(false);
   const [showAddForm, setShowAddForm] = useState(false);
@@ -132,6 +138,16 @@ export function AssetCardRepairsEdit({
     }
   }
 
+  function updateForm(next: RepairFormState | null) {
+    setForm(next ?? EMPTY_REPAIR_FORM);
+    onNewRepairChange?.(assetId, next);
+  }
+
+  function closeAddForm() {
+    setShowAddForm(false);
+    updateForm(null);
+  }
+
   function handleSaveRepair() {
     createRepair(
       {
@@ -140,10 +156,7 @@ export function AssetCardRepairsEdit({
         dto: buildRepairMutationDto(form),
       },
       {
-        onSuccess: () => {
-          setShowAddForm(false);
-          setForm(EMPTY_REPAIR_FORM);
-        },
+        onSuccess: closeAddForm,
       },
     );
   }
@@ -304,11 +317,9 @@ export function AssetCardRepairsEdit({
               form={form}
               isCreating={isCreating}
               isTrailAsset={isTrailAsset}
-              onFormChange={(updates) => setForm((f) => ({ ...f, ...updates }))}
-              onCancel={() => {
-                setShowAddForm(false);
-                setForm(EMPTY_REPAIR_FORM);
-              }}
+              forceShowErrors={saveAttemptCount > 0}
+              onFormChange={(updates) => updateForm({ ...form, ...updates })}
+              onCancel={closeAddForm}
               onSave={handleSaveRepair}
             />
           )}

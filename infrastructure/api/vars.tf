@@ -151,12 +151,6 @@ variable "fta_dataload_bucket" {
   default     = "rst-fta-lza-dataload-oracle"
 }
 
-variable "feature_advisory_status" {
-  description = "Enable the advisory status feature"
-  type        = string
-  default     = "true"
-}
-
 variable "forest_client_api_key" {
   description = "The API key for the Forest client"
   type        = string
@@ -169,6 +163,40 @@ variable "forest_client_api_url" {
 
 variable "act_css_client_id" {
   description = "ACT CSS client ID used by admin backend"
+  type        = string
+  sensitive   = true
+  default     = ""
+}
+
+variable "sncsc_base_url" {
+  description = "SNCSC base URL used by admin backend integrations"
+  type        = string
+  default     = ""
+}
+
+variable "sncsc_integration_client_id" {
+  description = "SNCSC integration client ID"
+  type        = string
+  sensitive   = true
+  default     = ""
+}
+
+variable "sncsc_integration_client_secret" {
+  description = "SNCSC integration client secret"
+  type        = string
+  sensitive   = true
+  default     = ""
+}
+
+variable "sncsc_dm_client_id" {
+  description = "SNCSC DM client ID used for adjudication report fetch"
+  type        = string
+  sensitive   = true
+  default     = ""
+}
+
+variable "sncsc_dm_client_secret" {
+  description = "SNCSC DM client secret used for adjudication report fetch"
   type        = string
   sensitive   = true
   default     = ""

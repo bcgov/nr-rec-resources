@@ -1,5 +1,11 @@
 import { ROUTE_PATHS } from '@/constants/routes';
+import { HelpIcon } from '@/components';
 import { EditableGuard } from '@/components/auth';
+import {
+  CONTROLLED_ACCESS_TYPE_HELP_TEXT,
+  MAINTENANCE_TYPE_HELP_TEXT,
+  RISK_RATING_HELP_TEXT,
+} from '@/utils/helpText';
 import { RecreationResourceDetailUIModel } from '@/services';
 import { useNavigate } from '@tanstack/react-router';
 import { Button, Col, Row, Stack } from 'react-bootstrap';
@@ -40,9 +46,18 @@ export const RecResourceOverviewSection = (
       label: 'Natural resource district',
       value: recResource.natural_resource_org_unit_name,
     },
+
     {
       key: 'maintenance-type',
-      label: 'Maintenance type',
+      label: (
+        <>
+          Maintenance type{' '}
+          <HelpIcon
+            id="maintenance-type-help"
+            text={MAINTENANCE_TYPE_HELP_TEXT}
+          />
+        </>
+      ),
       value: recResource.maintenance_standard_description,
     },
     {
@@ -52,13 +67,36 @@ export const RecResourceOverviewSection = (
     },
     {
       key: 'controlled-access-type',
-      label: 'Controlled access type',
+      label: (
+        <>
+          Controlled access type{' '}
+          <HelpIcon
+            id="controlled-access-type-help"
+            text={CONTROLLED_ACCESS_TYPE_HELP_TEXT}
+          />
+        </>
+      ),
       value: recResource.control_access_code_description,
     },
     {
       key: 'risk-rating',
-      label: 'Risk rating',
+      label: (
+        <>
+          Risk rating{' '}
+          <HelpIcon id="risk-rating-help" text={RISK_RATING_HELP_TEXT} />
+        </>
+      ),
       value: recResource.risk_rating_description,
+    },
+    {
+      key: 'recreation-user-days-code',
+      label: 'User Days',
+      value: recResource.recreation_user_days_code?.description ?? '',
+    },
+    {
+      key: 'licensee',
+      label: 'Licensee',
+      value: recResource.licensee,
     },
   ];
 
@@ -90,6 +128,22 @@ export const RecResourceOverviewSection = (
               onClick={() => setIsArchiveModalOpen(true)}
             >
               Archive
+            </Button>
+          )}
+          {isSuperAdmin && isArchived && (
+            <Button
+              variant="outline-primary"
+              onClick={() =>
+                navigate({
+                  to: ROUTE_PATHS.REC_RESOURCE_GEOSPATIAL.replace(
+                    '$id',
+                    recResource.rec_resource_id,
+                  ),
+                  hash: 'spatial-submissions',
+                })
+              }
+            >
+              Unarchive
             </Button>
           )}
         </Stack>

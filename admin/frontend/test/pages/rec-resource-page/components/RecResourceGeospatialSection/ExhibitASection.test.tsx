@@ -110,23 +110,40 @@ describe('ExhibitASection', () => {
     mockUseAuthorizations.mockReturnValue({ isSuperAdmin: true });
     mockUseGetExhibitADocs.mockReturnValue({ data: [], isFetching: false });
     vi.spyOn(globalThis, 'fetch').mockResolvedValue({ ok: true } as Response);
-    vi.spyOn(globalThis.crypto, 'randomUUID').mockReturnValue('pending-uuid');
+    vi.spyOn(globalThis.crypto, 'randomUUID').mockReturnValue(
+      '00000000-0000-4000-8000-000000000001',
+    );
   });
 
   it('renders the Exhibit A heading', () => {
-    render(<ExhibitASection recResourceId="REC123" />);
+    render(
+      <ExhibitASection
+        recResourceId="REC123"
+        applicationGuid="6444f5ab-cc12-4129-b66f-2deec3f26ec8"
+      />,
+    );
     expect(screen.getByText('Exhibit A')).toBeDefined();
   });
 
   it('shows empty state message when no documents', () => {
-    render(<ExhibitASection recResourceId="REC123" />);
+    render(
+      <ExhibitASection
+        recResourceId="REC123"
+        applicationGuid="6444f5ab-cc12-4129-b66f-2deec3f26ec8"
+      />,
+    );
     expect(
       screen.getByText('No Exhibit A documents uploaded yet.'),
     ).toBeDefined();
   });
 
   it('shows upload button when user is superAdmin', () => {
-    render(<ExhibitASection recResourceId="REC123" />);
+    render(
+      <ExhibitASection
+        recResourceId="REC123"
+        applicationGuid="6444f5ab-cc12-4129-b66f-2deec3f26ec8"
+      />,
+    );
     expect(screen.getByText('Upload')).toBeDefined();
   });
 
@@ -253,7 +270,12 @@ describe('ExhibitASection', () => {
 
   it('triggers hidden file input click when Upload button is clicked', () => {
     const clickSpy = vi.spyOn(HTMLInputElement.prototype, 'click');
-    render(<ExhibitASection recResourceId="REC123" />);
+    render(
+      <ExhibitASection
+        recResourceId="REC123"
+        applicationGuid="6444f5ab-cc12-4129-b66f-2deec3f26ec8"
+      />,
+    );
 
     fireEvent.click(screen.getByText('Upload'));
 
@@ -312,7 +334,12 @@ describe('ExhibitASection', () => {
     });
     mockFinalizeMutateAsync.mockResolvedValue(undefined);
 
-    render(<ExhibitASection recResourceId="REC123" />);
+    render(
+      <ExhibitASection
+        recResourceId="REC123"
+        applicationGuid="6444f5ab-cc12-4129-b66f-2deec3f26ec8"
+      />,
+    );
 
     const fileInput = screen.getByLabelText(
       'Upload Exhibit A document',
@@ -337,11 +364,13 @@ describe('ExhibitASection', () => {
       expect(mockPresignMutateAsync).toHaveBeenCalledWith({
         recResourceId: 'REC123',
         fileName: 'final-name.pdf',
+        applicationGuid: '6444f5ab-cc12-4129-b66f-2deec3f26ec8',
       });
     });
 
     expect(mockFinalizeMutateAsync).toHaveBeenCalledWith({
       recResourceId: 'REC123',
+      application_guid: '6444f5ab-cc12-4129-b66f-2deec3f26ec8',
       document_id: 'doc-upload-1',
       file_name: 'final-name',
       extension: 'pdf',
@@ -351,6 +380,19 @@ describe('ExhibitASection', () => {
     expect(mockAddSuccessNotification).toHaveBeenCalledWith(
       'File "final-name" uploaded successfully.',
     );
+  });
+
+  it('disables upload and shows guidance when no application guid is provided', async () => {
+    render(<ExhibitASection recResourceId="REC123" />);
+
+    expect(screen.getByText('Upload')).toBeDisabled();
+    expect(
+      screen.getByText(
+        'Select a submission to upload Exhibit A for a specific application.',
+      ),
+    ).toBeDefined();
+    expect(mockPresignMutateAsync).not.toHaveBeenCalled();
+    expect(mockFinalizeMutateAsync).not.toHaveBeenCalled();
   });
 
   it('shows pending upload failure state and error notification when upload fails', async () => {
@@ -364,7 +406,12 @@ describe('ExhibitASection', () => {
       statusText: 'Server Error',
     } as Response);
 
-    render(<ExhibitASection recResourceId="REC123" />);
+    render(
+      <ExhibitASection
+        recResourceId="REC123"
+        applicationGuid="6444f5ab-cc12-4129-b66f-2deec3f26ec8"
+      />,
+    );
 
     const fileInput = screen.getByLabelText(
       'Upload Exhibit A document',

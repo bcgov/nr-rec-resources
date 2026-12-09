@@ -105,7 +105,6 @@ public class TenureExportService {
       SELECT ta.TENURE_APP_GUID,
              ta.SUBMISSION_ID,
              ta.FOREST_FILE_ID,
-             'Exhibit_A/' || NVL(ta.FOREST_FILE_ID, 'unknown_resource') || '/' || NVL(TO_CHAR(ta.SUBMISSION_ID), 'unknown_submission') || '/' ||
              'TENURE_APP_IMAGE_' || ROW_NUMBER() OVER (ORDER BY ta.TENURE_APP_ID) || '_' || ta.TENURE_APP_ID ||
              CASE UPPER(TRIM(ta.IMAGE_MIME_TYPE_CODE))
                WHEN 'PDF' THEN '.pdf'
@@ -140,7 +139,19 @@ public class TenureExportService {
   private static final String REC_TENURE_APP_IMAGE_UPLOAD_SQL = """
       SELECT ta.FOREST_FILE_ID,
              ta.SUBMISSION_ID,
+             LOWER(REGEXP_REPLACE(RAWTOHEX(ta.TENURE_APP_GUID),
+               '(.{8})(.{4})(.{4})(.{4})(.{12})',
+               '\\1-\\2-\\3-\\4-\\5')) AS APPLICATION_GUID,
              ta.TENURE_APP_ID,
+             'TENURE_APP_IMAGE_' || ROW_NUMBER() OVER (ORDER BY tai.TENURE_APP_ID) || '_' || ta.TENURE_APP_ID ||
+             CASE UPPER(TRIM(ta.IMAGE_MIME_TYPE_CODE))
+               WHEN 'PDF' THEN '.pdf'
+               WHEN 'JPG' THEN '.jpg'
+               WHEN 'JPEG' THEN '.jpg'
+               WHEN 'PNG' THEN '.png'
+               WHEN 'GIF' THEN '.gif'
+               ELSE ''
+             END AS IMAGE_FILE_NAME,
              tai.*
       FROM TENURE_APPLICATION ta
       JOIN TENURE_APPLICATION_IMAGE tai ON ta.TENURE_APP_ID = tai.TENURE_APP_ID
@@ -238,12 +249,9 @@ public class TenureExportService {
 
     if (tenureImageObjectUploadEnabled) {
       if (shouldExportAppImages(imageExportTarget)) {
-        String exhibitRootPrefix = (exhibitImageBucket == null || exhibitImageBucket.isBlank())
-          ? exhibitImagePrefix
-          : "";
         uploadImageObjectsToS3(
           REC_TENURE_APP_IMAGE_UPLOAD_SQL,
-          exhibitRootPrefix,
+          exhibitImagePrefix,
           "TENURE_APP_IMAGE",
           exhibitImageBucket
         );
@@ -298,6 +306,7 @@ public class TenureExportService {
 
         int forestFileIdColumnIndex = findColumnIndex(metadata, "FOREST_FILE_ID");
         int submissionIdColumnIndex = findColumnIndex(metadata, "SUBMISSION_ID");
+        int applicationGuidColumnIndex = findColumnIndex(metadata, "APPLICATION_GUID", "TENURE_APP_GUID");
         int recResourceIdColumnIndex = findColumnIndex(metadata, "REC_RESOURCE_ID");
         int fileNameColumnIndex = findColumnIndex(metadata, "FILE_NAME", "IMAGE_FILE_NAME", "ATTACHMENT_FILE_NAME");
         int contentTypeColumnIndex = findColumnIndex(metadata, "CONTENT_TYPE", "MIME_TYPE");
@@ -323,6 +332,7 @@ public class TenureExportService {
           long contentLength = blob.length();
           String forestFileId = sanitizePathSegment(getColumnValue(resultSet, forestFileIdColumnIndex), "");
           String submissionId = sanitizePathSegment(getColumnValue(resultSet, submissionIdColumnIndex), "unknown_submission");
+          String applicationGuid = sanitizePathSegment(getColumnValue(resultSet, applicationGuidColumnIndex), "");
           String recResourceId = sanitizePathSegment(getColumnValue(resultSet, recResourceIdColumnIndex), "");
           String resourceKey = !forestFileId.isBlank() ? forestFileId : (!recResourceId.isBlank() ? recResourceId : "unknown_resource");
           String contentType = getColumnValue(resultSet, contentTypeColumnIndex);
@@ -334,7 +344,7 @@ public class TenureExportService {
           String defaultFileName = defaultFileNameBase + extensionFromContentType(contentType);
           String fileName = sanitizeFileName(getColumnValue(resultSet, fileNameColumnIndex), defaultFileName);
 
-          if (!stableId.isBlank() && !fileName.contains(".")) {
+          if (!stableId.isBlank() && !fileName.contains(".") && !fileName.endsWith("_" + stableId)) {
             fileName = fileName + "_" + stableId;
           }
 
@@ -348,10 +358,11 @@ public class TenureExportService {
               objectKey = String.format("%s/%s/%s/%s", sanitizedRootPrefix, resourceKey, mapFeatureId, fileName);
             }
           } else {
+            String submissionFolder = !applicationGuid.isBlank() ? applicationGuid : submissionId;
             if (sanitizedRootPrefix.isBlank()) {
-              objectKey = String.format("%s/%s/%s", resourceKey, submissionId, fileName);
+              objectKey = String.format("%s/%s/%s", resourceKey, submissionFolder, fileName);
             } else {
-              objectKey = String.format("%s/%s/%s/%s", sanitizedRootPrefix, resourceKey, submissionId, fileName);
+              objectKey = String.format("%s/%s/%s/%s", sanitizedRootPrefix, resourceKey, submissionFolder, fileName);
             }
           }
           try (InputStream stream = blob.getBinaryStream()) {

@@ -42,6 +42,16 @@ describe('VisibleOnPublicSite Component', () => {
     expect(pill).toHaveClass('pill__hidden');
   });
 
+  it('updates the pill immediately when value prop changes', () => {
+    const { rerender } = render(<VisibleOnPublicSite value={true} />);
+
+    expect(screen.getByText('Visible on public site')).toBeInTheDocument();
+
+    rerender(<VisibleOnPublicSite value={false} />);
+
+    expect(screen.getByText('Not visible on public site')).toBeInTheDocument();
+  });
+
   it('renders edit mode when isEditMode = true and handles toggle actions', async () => {
     const user = userEvent.setup();
     const mockOnChange = vi.fn();

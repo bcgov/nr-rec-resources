@@ -6,6 +6,10 @@ import {
   IsString,
   IsArray,
   ValidateNested,
+  IsInt,
+  IsNumber,
+  Min,
+  Max,
 } from 'class-validator';
 
 export class UpdateRecreationMapFeatureGeometryDto {
@@ -44,7 +48,7 @@ export class UpdateRecreationMapFeatureGeometryDto {
 
 /**
  * DTO used to update geospatial information for a recreation resource.
- * UTM fields (zone, easting, northing) are required together.
+ * UTM fields can be edited individually; missing values are resolved from existing data.
  */
 export class UpdateRecreationResourceGeospatialDto {
   @ApiProperty({
@@ -93,4 +97,62 @@ export class UpdateRecreationResourceGeospatialDto {
   @IsOptional()
   @IsString()
   submitted_by?: string | null;
+
+  @ApiProperty({
+    description:
+      'UTM zone for site point updates. Can be provided alone when other UTM values already exist for the resource.',
+    required: false,
+    nullable: true,
+    minimum: 1,
+    maximum: 60,
+    example: 10,
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(60)
+  utm_zone?: number | null;
+
+  @ApiProperty({
+    description:
+      'UTM easting for site point updates. Can be provided alone when other UTM values already exist for the resource.',
+    required: false,
+    nullable: true,
+    minimum: 100000,
+    maximum: 999999,
+    example: 500000,
+  })
+  @IsOptional()
+  @IsNumber()
+  @Min(100000)
+  @Max(999999)
+  utm_easting?: number | null;
+
+  @ApiProperty({
+    description:
+      'UTM northing for site point updates. Can be provided alone when other UTM values already exist for the resource.',
+    required: false,
+    nullable: true,
+    minimum: 0,
+    maximum: 9999999,
+    example: 5450000,
+  })
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  @Max(9999999)
+  utm_northing?: number | null;
+
+  @ApiProperty({
+    description:
+      'Trail right-of-way width in metres. Used when calculating derived trail area.',
+    required: false,
+    nullable: true,
+    minimum: 0,
+    example: 15,
+  })
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  right_of_way_m?: number | null;
 }

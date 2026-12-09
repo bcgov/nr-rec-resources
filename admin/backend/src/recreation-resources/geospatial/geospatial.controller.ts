@@ -39,7 +39,7 @@ import { GeospatialService } from './geospatial.service';
 })
 @ApiBearerAuth(AUTH_STRATEGY.KEYCLOAK)
 @UseGuards(AuthGuard(AUTH_STRATEGY.KEYCLOAK), AuthRolesGuard)
-@AuthRoles([RecreationResourceAuthRole.RST_ADMIN], ROLE_MODE.ALL)
+@AuthRoles([RecreationResourceAuthRole.RST_SUPER_ADMIN], ROLE_MODE.ALL)
 export class GeospatialController {
   constructor(private readonly geospatialService: GeospatialService) {}
 
@@ -122,8 +122,12 @@ export class GeospatialController {
       body,
     );
 
-    const geospatialData =
-      await this.geospatialService.findGeospatialDataById(rec_resource_id);
+    const geospatialData = await this.geospatialService.findGeospatialDataById(
+      rec_resource_id,
+      {
+        includePendingMapFeatures: true,
+      },
+    );
 
     if (!geospatialData) {
       throw new HttpException(

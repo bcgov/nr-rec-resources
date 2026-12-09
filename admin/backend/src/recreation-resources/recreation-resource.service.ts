@@ -32,16 +32,48 @@ import {
 import { UpdateRecreationResourceDto } from './dtos/update-recreation-resource.dto';
 import { OPEN_STATUS } from './recreation-resource.constants';
 import { RecreationResourceRepository } from './recreation-resource.repository';
-import { formatRecreationResourceDetailResults } from './utils';
+import {
+  formatRecreationResourceDetailResults,
+  resolveRecreationResourceType,
+} from './utils';
 
 @Injectable()
 export class RecreationResourceService {
+  private static readonly SUMMARY_CACHE_TTL_MS = 30_000;
+  private static readonly SEARCH_CACHE_TTL_MS = 15_000;
+
+  private readonly summaryCache = new Map<
+    string,
+    { expiresAt: number; value: RecreationResourceDetailDto }
+  >();
+  private readonly searchCache = new Map<
+    string,
+    { expiresAt: number; value: AdminSearchResponseDto }
+  >();
+
   constructor(
     private readonly recreationResourceRepository: RecreationResourceRepository,
     private readonly prisma: PrismaService,
     @Optional()
     private readonly sncscStatusRequestService?: SncscStatusRequestService,
   ) {}
+
+  private get forestClientBaseUrl(): string | null {
+    const value = process.env.FOREST_CLIENT_API_URL?.trim();
+    return value ? value.replace(/\/+$/, '') : null;
+  }
+
+  private get forestClientHeaders(): Record<string, string> | null {
+    const apiKey = process.env.FOREST_CLIENT_API_KEY?.trim();
+    if (!apiKey) {
+      return null;
+    }
+
+    return {
+      'X-API-KEY': apiKey,
+      Accept: 'application/json',
+    };
+  }
 
   /**
    * Retrieves recreation resource suggestions based on a search term.
@@ -101,6 +133,16 @@ export class RecreationResourceService {
       page_size: query.page_size ?? defaultPageSize,
       sort: query.sort ?? 'name:asc',
     };
+    const includeArchived = options?.includeArchived ?? false;
+    const searchCacheKey = JSON.stringify({
+      query: normalizedQuery,
+      includeArchived,
+    });
+    const cachedSearch = this.searchCache.get(searchCacheKey);
+    if (cachedSearch && cachedSearch.expiresAt > Date.now()) {
+      return cachedSearch.value;
+    }
+
     const { total, data } =
       await this.recreationResourceRepository.searchResources(
         normalizedQuery,
@@ -154,12 +196,19 @@ export class RecreationResourceService {
       }),
     );
 
-    return {
+    const response = {
       data: mappedRows,
       total,
       page: normalizedQuery.page,
       page_size: normalizedQuery.page_size,
     };
+
+    this.searchCache.set(searchCacheKey, {
+      expiresAt: Date.now() + RecreationResourceService.SEARCH_CACHE_TTL_MS,
+      value: response,
+    });
+
+    return response;
   }
 
   /**
@@ -189,11 +238,179 @@ export class RecreationResourceService {
         getRecreationResourceSpatialFeatureGeometry(rec_resource_id),
       );
 
+    const licensee = await this.resolveLicenseeForResource(rec_resource_id);
+
     return formatRecreationResourceDetailResults(
       resource,
       recResourceSpatialGeometryResult,
       naturalresource,
+      licensee,
     );
+  }
+
+  async findOneSummary(
+    rec_resource_id: string,
+  ): Promise<RecreationResourceDetailDto | null> {
+    const cachedSummary = this.summaryCache.get(rec_resource_id);
+    if (cachedSummary && cachedSummary.expiresAt > Date.now()) {
+      return cachedSummary.value;
+    }
+
+    const resource =
+      await this.recreationResourceRepository.findSummaryById(rec_resource_id);
+    if (!resource) return null;
+
+    const naturalresource: RecreationNaturalResourceDto | null =
+      await this.prisma.natural_resource_org_unit.findUnique({
+        where: { rec_resource_id },
+        select: {
+          org_unit_code: true,
+          org_unit_name: true,
+        },
+      });
+
+    const resourceType = resolveRecreationResourceType(resource);
+
+    const summary = {
+      rec_resource_id: resource.rec_resource_id,
+      name: resource.name ?? '',
+      updated_at: resource.updated_at ?? undefined,
+      closest_community: resource.closest_community ?? '',
+      rec_resource_type: resourceType?.description ?? '',
+      rec_resource_type_code: resourceType?.rec_resource_type_code ?? null,
+      display_on_public_site: resource.display_on_public_site ?? undefined,
+      recreation_status: {
+        description:
+          resource.recreation_status?.recreation_status_code?.description ??
+          OPEN_STATUS.DESCRIPTION,
+        comment: resource.recreation_status?.comment ?? '',
+        status_code:
+          resource.recreation_status?.status_code ?? OPEN_STATUS.STATUS_CODE,
+      },
+      recreation_district: resource.recreation_district_code
+        ? {
+            description: resource.recreation_district_code.description,
+            district_code: resource.recreation_district_code.district_code,
+          }
+        : undefined,
+      rec_status_code: resource.rec_status_code,
+      rec_status_description:
+        resource.recreation_resource_status_code_rel?.description ?? null,
+      natural_resource_org_unit_name:
+        naturalresource?.org_unit_name ?? undefined,
+      access_status_grouplabel:
+        resource.act_advisories_flat?.[0]?.access_status_grouplabel,
+    } as RecreationResourceDetailDto;
+
+    this.summaryCache.set(rec_resource_id, {
+      expiresAt: Date.now() + RecreationResourceService.SUMMARY_CACHE_TTL_MS,
+      value: summary,
+    });
+
+    return summary;
+  }
+
+  private async resolveLicenseeForResource(
+    rec_resource_id: string,
+  ): Promise<string | null> {
+    const latestApprovedSubmission =
+      await this.prisma.recreation_spatial_submission.findFirst({
+        where: {
+          tenure_id: rec_resource_id,
+          status: 'APP',
+        },
+        orderBy: [{ created_at: 'desc' }, { submission_date: 'desc' }],
+        select: {
+          org_unit_code: true,
+        },
+      });
+
+    const orgUnitCode = await this.resolveOrgUnitAcronymForLicensee(
+      rec_resource_id,
+      latestApprovedSubmission?.org_unit_code,
+    );
+    if (!orgUnitCode) {
+      return null;
+    }
+
+    const client = await this.fetchClientInfoByAcronym(orgUnitCode);
+    if (!client) {
+      return null;
+    }
+
+    return `${client.client_number} ${client.client_name}`.trim();
+  }
+
+  private async resolveOrgUnitAcronymForLicensee(
+    rec_resource_id: string,
+    rawOrgUnitCode: string | null | undefined,
+  ): Promise<string | null> {
+    const normalizedRawValue = rawOrgUnitCode?.trim();
+    if (!normalizedRawValue) {
+      return null;
+    }
+
+    // Some migrated submissions store org unit numbers; map those to acronym.
+    if (/^\d+$/.test(normalizedRawValue)) {
+      const orgUnit = await this.prisma.natural_resource_org_unit.findUnique({
+        where: { rec_resource_id },
+        select: { org_unit_code: true },
+      });
+
+      const mappedOrgUnitCode = orgUnit?.org_unit_code?.trim();
+      return mappedOrgUnitCode ? mappedOrgUnitCode.toUpperCase() : null;
+    }
+
+    return normalizedRawValue.toUpperCase();
+  }
+
+  private async fetchClientInfoByAcronym(
+    acronym: string,
+  ): Promise<{ client_number: string; client_name: string } | null> {
+    const baseUrl = this.forestClientBaseUrl;
+    const headers = this.forestClientHeaders;
+    if (!baseUrl || !headers) {
+      return null;
+    }
+
+    const query = new URLSearchParams({ acronym });
+
+    try {
+      const response = await fetch(
+        `${baseUrl}/api/clients/findByAcronym?${query.toString()}`,
+        { headers },
+      );
+
+      if (!response.ok) {
+        return null;
+      }
+
+      const bodyText = await response.text();
+      const records: Array<{
+        acronym?: string;
+        clientName?: string;
+        clientNumber?: string;
+      }> = bodyText ? JSON.parse(bodyText) : [];
+
+      const normalizedAcronym = acronym.trim().toUpperCase();
+      const match = records.find(
+        (record) =>
+          record.acronym?.toUpperCase() === normalizedAcronym &&
+          record.clientNumber?.trim() &&
+          record.clientName?.trim(),
+      );
+
+      if (!match?.clientNumber || !match.clientName) {
+        return null;
+      }
+
+      return {
+        client_number: match.clientNumber,
+        client_name: match.clientName,
+      };
+    } catch {
+      return null;
+    }
   }
 
   /**
@@ -224,10 +441,15 @@ export class RecreationResourceService {
         getRecreationResourceSpatialFeatureGeometry(rec_resource_id),
       );
 
-    return formatRecreationResourceDetailResults(
+    const result = formatRecreationResourceDetailResults(
       updatedResource,
       recResourceSpatialGeometryResult,
     );
+
+    this.summaryCache.delete(rec_resource_id);
+    this.searchCache.clear();
+
+    return result;
   }
 
   /**
@@ -242,8 +464,17 @@ export class RecreationResourceService {
     // Perform the update - Prisma errors will be caught by global exception filter
     await this.prisma.recreation_resource.update({
       where: { rec_resource_id },
-      data: { rec_status_code: 'AR' },
+      data: {
+        rec_status_code: 'AR',
+        display_on_public_site: false,
+      },
+      // Avoid selecting all columns on update response in drifted DBs.
+      select: { rec_resource_id: true },
     });
+
+    // Keep cached reads fresh after writes.
+    this.summaryCache.delete(rec_resource_id);
+    this.searchCache.clear();
   }
 
   /**
@@ -323,10 +554,25 @@ export class RecreationResourceService {
     return resource.recreation_resource_status_code_rel?.description ?? null;
   }
 
-  async getPendingMapFeatureRequests(): Promise<PendingMapFeatureRequestsResponseDto> {
-    const rows =
-      await this.recreationResourceRepository.findPendingMapFeatureRequests();
-
+  private buildPendingMapFeatureRequestsResponse(
+    rows: Array<{
+      submission_id: string | null;
+      application_guid: string | null;
+      status_request_guid: string | null;
+      rec_resource_id: string;
+      name: string | null;
+      district_description: string | null;
+      recreation_district: string | null;
+      natural_resource_district: string | null;
+      recreation_type: string | null;
+      purpose_code: string | null;
+      amend_status_code: string;
+      feature_count: number;
+      requested_at: Date | null;
+      geometry_types: string[];
+      exhibit_a_url: string | null;
+    }>,
+  ): PendingMapFeatureRequestsResponseDto {
     const data: PendingMapFeatureRequestRowDto[] = rows.map((row) => {
       const dto: PendingMapFeatureRequestRowDto = {
         rec_resource_id: row.rec_resource_id,
@@ -367,6 +613,24 @@ export class RecreationResourceService {
       data,
       total: data.length,
     };
+  }
+
+  async getPendingMapFeatureRequests(): Promise<PendingMapFeatureRequestsResponseDto> {
+    const rows =
+      await this.recreationResourceRepository.findPendingMapFeatureRequests();
+
+    return this.buildPendingMapFeatureRequestsResponse(rows);
+  }
+
+  async getMapFeatureRequestsByRecResourceId(
+    rec_resource_id: string,
+  ): Promise<PendingMapFeatureRequestsResponseDto> {
+    const rows =
+      await this.recreationResourceRepository.findMapFeatureRequestsByRecResourceId(
+        rec_resource_id,
+      );
+
+    return this.buildPendingMapFeatureRequestsResponse(rows);
   }
 
   async getPendingRequestAdjudicationReport(

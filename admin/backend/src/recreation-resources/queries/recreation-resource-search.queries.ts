@@ -14,6 +14,13 @@ const ADVISORY_ORDER_SQL = Prisma.sql`
   af.event_type_precedence ASC
 `;
 
+// same rule as activeAdvisoryWhere: published, not expired, already in effect
+const ACTIVE_ADVISORY_SQL = Prisma.sql`
+  af.published_at IS NOT NULL
+  AND (af.expiry_date IS NULL OR af.expiry_date > now())
+  AND (af.effective_date IS NULL OR af.effective_date <= now())
+`;
+
 export const SORT_FIELD_MAP: Record<
   AdminSearchSort,
   Prisma.recreation_resourceOrderByWithRelationInput
@@ -112,6 +119,22 @@ function parseIntegerCodes(values?: string[]): number[] {
   );
 }
 
+function parseBooleanFlags(values?: string[]): boolean[] {
+  return (
+    values
+      ?.flatMap((value) => {
+        if (value === 'true') {
+          return [true];
+        }
+        if (value === 'false') {
+          return [false];
+        }
+        return [];
+      })
+      .filter((value, index, entries) => entries.indexOf(value) === index) ?? []
+  );
+}
+
 function buildSearchTextCondition(searchTerm?: string): Prisma.Sql | null {
   const trimmedQuery = searchTerm?.trim();
   if (!trimmedQuery) {
@@ -184,6 +207,11 @@ export function buildSearchWhereSql(
   query: AdminSearchQueryDto,
   includeArchived = false,
 ): Prisma.Sql {
+  const websiteVisibilityFlags = parseBooleanFlags(
+    query.display_on_public_site,
+  );
+  const shouldFilterByWebsiteVisibility = websiteVisibilityFlags.length === 1;
+
   const conditions = [
     buildSearchTextCondition(query.q),
     buildMultiValueExistsCondition({
@@ -219,6 +247,9 @@ export function buildSearchWhereSql(
     buildDateCondition(query.establishment_date_from, '>='),
     buildDateCondition(query.establishment_date_to, '<='),
     buildEstablishedCondition(query.established),
+    shouldFilterByWebsiteVisibility
+      ? Prisma.sql`rr.display_on_public_site = ${websiteVisibilityFlags[0]}`
+      : null,
     query.public_access_status?.length
       ? Prisma.sql`
         COALESCE(
@@ -226,6 +257,7 @@ export function buildSearchWhereSql(
             SELECT af.access_status_grouplabel
             FROM rst.act_advisories_flat af
             WHERE af.rec_resource_id = rr.rec_resource_id
+              AND ${ACTIVE_ADVISORY_SQL}
             ORDER BY ${ADVISORY_ORDER_SQL}
             LIMIT 1
           ),
@@ -404,6 +436,7 @@ export function buildDerivedSortQueryParts(
                 SELECT af.access_status_grouplabel
                 FROM rst.act_advisories_flat af
                 WHERE af.rec_resource_id = rr.rec_resource_id
+                  AND ${ACTIVE_ADVISORY_SQL}
                 ORDER BY ${ADVISORY_ORDER_SQL}
                 LIMIT 1
               ),

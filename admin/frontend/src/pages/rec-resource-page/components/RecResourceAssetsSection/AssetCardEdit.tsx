@@ -8,6 +8,7 @@ import { CAMPSITE_STRUCTURE_CODE, CampsiteGroup } from './campsiteGrouping';
 import { isTrailAssetCode } from './trailStations';
 import type { Asset, AssetCode, RepairCode } from './types';
 import type { UpdateRecreationAssetRepairDto } from '@/services/recreation-resource-admin';
+import type { RepairFormState } from './repairShared';
 import './AssetCard.scss';
 import './AssetCardEdit.scss';
 import {
@@ -43,6 +44,7 @@ interface AssetCardEditProps {
     repairId: number,
     dto: Partial<UpdateRecreationAssetRepairDto>,
   ) => void;
+  onNewRepairChange?: (assetId: number, form: RepairFormState | null) => void;
   onDelete?: (assetId: number, mode?: AssetDeleteMode) => void;
   linkedAssetCount?: number;
   saveAttemptCount?: number;
@@ -57,6 +59,7 @@ export function AssetCardEdit({
   campsites,
   onChange,
   onRepairChange,
+  onNewRepairChange,
   onDelete,
   linkedAssetCount = 0,
   saveAttemptCount = 0,
@@ -348,6 +351,8 @@ export function AssetCardEdit({
               recResourceId={recResourceId}
               isTrailAsset={isTrailAsset}
               onRepairChange={onRepairChange}
+              onNewRepairChange={onNewRepairChange}
+              saveAttemptCount={saveAttemptCount}
             />
           </div>
         </Card.Body>
