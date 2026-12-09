@@ -426,6 +426,19 @@ describe('RecResourceGeospatialSection', () => {
         latitude: 49.12,
         longitude: -123.65,
         total_area_hectares: 61.6545,
+        spatial_feature_geometry: [
+          JSON.stringify({
+            type: 'Polygon',
+            coordinates: [
+              [
+                [500000, 5480000],
+                [500100, 5480000],
+                [500100, 5480100],
+                [500000, 5480000],
+              ],
+            ],
+          }),
+        ],
       },
     });
 
@@ -438,7 +451,7 @@ describe('RecResourceGeospatialSection', () => {
     expect(screen.queryByText('Right-of-way width (m)')).toBeNull();
   });
 
-  it('renders measure items (total length, right-of-way) for trail resources', () => {
+  it('renders measure items (total length, area, right-of-way) for linear resources', () => {
     mockUseRecResource.mockReturnValue({
       recResource: { rec_status_code: 'OP', rec_resource_type_code: 'RTE' },
       isLoading: false,
@@ -452,6 +465,7 @@ describe('RecResourceGeospatialSection', () => {
         latitude: 49.12,
         longitude: -123.65,
         total_length_km: 41.103,
+        total_area_hectares: 61.6545,
         right_of_way_m: 15,
         spatial_feature_geometry: [
           JSON.stringify({
@@ -473,7 +487,49 @@ describe('RecResourceGeospatialSection', () => {
     expect(screen.getByText('Right-of-way width (m)')).toBeDefined();
     expect(screen.getByText('15.00')).toBeDefined();
 
-    expect(screen.queryByText('Total area (ha)')).toBeNull();
+    expect(screen.getByText('Total area (ha)')).toBeDefined();
+    expect(screen.getByText('61.6545')).toBeDefined();
+  });
+
+  it('renders linear metrics when mixed geometry starts with a polygon feature', () => {
+    mockUseRecResource.mockReturnValue({
+      recResource: { rec_status_code: 'OP', rec_resource_type_code: 'RTR' },
+      isLoading: false,
+      error: undefined,
+    });
+    mockUseGetRecreationResourceGeospatial.mockReturnValueOnce({
+      data: {
+        total_length_km: 12.5,
+        total_area_hectares: 25,
+        right_of_way_m: 20,
+        spatial_feature_geometry: [
+          JSON.stringify({
+            type: 'Polygon',
+            coordinates: [
+              [
+                [500000, 5480000],
+                [500100, 5480000],
+                [500100, 5480100],
+                [500000, 5480000],
+              ],
+            ],
+          }),
+          JSON.stringify({
+            type: 'LineString',
+            coordinates: [
+              [500000, 5480000],
+              [500100, 5480100],
+            ],
+          }),
+        ],
+      },
+    });
+
+    render(<RecResourceGeospatialSection />);
+
+    expect(screen.getByText('Total length (km)')).toBeInTheDocument();
+    expect(screen.getByText('Right-of-way width (m)')).toBeInTheDocument();
+    expect(screen.getByText('Total area (ha)')).toBeInTheDocument();
   });
 
   it('renders SNCSC reference link using status_request_guid when present', () => {
