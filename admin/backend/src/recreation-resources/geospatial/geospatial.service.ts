@@ -1718,6 +1718,13 @@ export class GeospatialService {
 
     await this.prisma.$transaction(
       async (tx) => {
+        await tx.recreation_resource.update({
+          where: { rec_resource_id },
+          data: {
+            recreation_resource_type: payload.recreation_type_code || null,
+          },
+        });
+
         await tx.$executeRawUnsafe(
           "SELECT pg_advisory_xact_lock(hashtext('rst.recreation_map_feature'))",
         );
