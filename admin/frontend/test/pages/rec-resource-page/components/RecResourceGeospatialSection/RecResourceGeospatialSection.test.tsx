@@ -1506,6 +1506,7 @@ describe('RecResourceGeospatialSection', () => {
         url: 'https://example.com/exhibit-a-doc.pdf',
         extension: 'pdf',
       }),
+      recResourceId: 'REC0001',
     });
   });
 
