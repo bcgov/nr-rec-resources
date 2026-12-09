@@ -1,6 +1,9 @@
 -- Get geospatial data including spatial geometries and site point coordinates.
 -- Used by: geospatial endpoint (GET /recreation-resources/:id/geospatial).
 -- Returns at most one row per rec_resource_id ($1).
+-- $2 controls status scope for feature rows:
+--   false => approved only (APP)
+--   true  => approved and pending (APP, PND)
 --
 -- Output: spatial_feature_geometry (GeoJSON array), total_length_km, total_area_hectares,
 -- right_of_way_m, site point (geometry + lat/long + UTM zone/easting/northing).
@@ -26,7 +29,10 @@ feature_geom_normalized AS (
     WHERE rmf.rec_resource_id = $1
         AND rmf.retirement_date IS NULL
         AND rmf.current_ind = 'Y'
-        AND rmf.amend_status_code = 'APP'
+        AND (
+            rmf.amend_status_code = 'APP'
+            OR ($2::boolean = true AND rmf.amend_status_code = 'PND')
+        )
 ),
 -- Single ST_GeometryType per row so we can branch on polygon vs line in aggregates.
 feature_geom_typed AS (

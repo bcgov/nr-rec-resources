@@ -570,14 +570,21 @@ export class GeospatialService {
 
   async findGeospatialDataById(
     rec_resource_id: string,
+    options?: { includePendingMapFeatures?: boolean },
   ): Promise<RecreationResourceGeospatialDto | null> {
+    const includePendingMapFeatures =
+      options?.includePendingMapFeatures === true;
+
     this.logger.log(
       `Fetching geospatial data for rec_resource_id: ${rec_resource_id}`,
     );
 
     const result: getRecreationResourceGeospatialData.Result[] =
       await this.prisma.$queryRawTyped(
-        getRecreationResourceGeospatialData(rec_resource_id),
+        getRecreationResourceGeospatialData(
+          rec_resource_id,
+          includePendingMapFeatures,
+        ),
       );
 
     if (!result || result.length === 0) {
@@ -591,7 +598,10 @@ export class GeospatialService {
         WHERE rec_resource_id = ${rec_resource_id}
           AND retirement_date IS NULL
           AND rmf.current_ind = 'Y'
-          AND rmf.amend_status_code = 'APP'
+          AND (
+            rmf.amend_status_code = 'APP'
+            OR (${includePendingMapFeatures}::boolean = true AND rmf.amend_status_code = 'PND')
+          )
       `)) ?? [];
 
     const data = result[0];

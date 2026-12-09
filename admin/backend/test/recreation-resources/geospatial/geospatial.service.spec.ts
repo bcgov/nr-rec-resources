@@ -206,6 +206,52 @@ describe('GeospatialService', () => {
         longitude: -123.1207,
         section_ids: ['Sec-1', 'Sec-2'],
       });
+
+      const typedQueryArg = prismaMock.$queryRawTyped.mock.calls[0]?.[0] as {
+        values?: unknown[];
+      };
+      expect(typedQueryArg.values?.[1]).toBe(false);
+
+      const sectionQueryArg = prismaMock.$queryRaw.mock.calls[0]?.[0] as {
+        values?: unknown[];
+      };
+      expect(sectionQueryArg.values?.[1]).toBe(false);
+    });
+
+    it('can include pending map features for create-flow geospatial reloads', async () => {
+      prismaMock.$queryRawTyped.mockResolvedValueOnce([
+        {
+          spatial_feature_geometry: ['geom-pending'],
+          total_length_km: '1.0',
+          total_area_hectares: '2.0',
+          right_of_way_m: '3.0',
+          site_point_geometry: null,
+          utm_zone: null,
+          utm_easting: null,
+          utm_northing: null,
+          latitude: null,
+          longitude: null,
+        },
+      ]);
+
+      prismaMock.$queryRaw.mockResolvedValueOnce([{ section_id: 'PEND-1' }]);
+
+      const result = await service.findGeospatialDataById('REC123', {
+        includePendingMapFeatures: true,
+      });
+
+      expect(result?.spatial_feature_geometry).toEqual(['geom-pending']);
+      expect(result?.section_ids).toEqual(['PEND-1']);
+
+      const typedQueryArg = prismaMock.$queryRawTyped.mock.calls[0]?.[0] as {
+        values?: unknown[];
+      };
+      expect(typedQueryArg.values?.[1]).toBe(true);
+
+      const sectionQueryArg = prismaMock.$queryRaw.mock.calls[0]?.[0] as {
+        values?: unknown[];
+      };
+      expect(sectionQueryArg.values?.[1]).toBe(true);
     });
 
     it('collapses backend-generated split section IDs for frontend amend matching', async () => {
