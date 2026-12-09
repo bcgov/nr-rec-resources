@@ -20,4 +20,9 @@ update rst.recreation_district_code
 set description = 'South Okanagan – Boundary'
 where district_code = 'RDBO';
 
-refresh materialized view if exists rst.recreation_resource_district_count_view;
+do $$
+begin
+  if to_regclass('rst.recreation_resource_district_count_view') is not null then
+    refresh materialized view rst.recreation_resource_district_count_view;
+  end if;
+end $$;
