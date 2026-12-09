@@ -401,7 +401,7 @@ describe('RecreationResourceService', () => {
           recreation_resource_document: [],
           recreation_district_code: {
             district_code: 'RDBO',
-            description: 'Boundary-South Okanagan',
+            description: 'South Okanagan – Boundary',
           },
           recreation_resource_reservation_info: null,
           _count: { recreation_defined_campsite: 3 },
@@ -472,7 +472,7 @@ describe('RecreationResourceService', () => {
             '{"type":"Point","coordinates":[1517313.7088,514447.53]}',
           top_access_status_grouplabel: null,
           recreation_district: {
-            description: 'Boundary-South Okanagan',
+            description: 'South Okanagan – Boundary',
             district_code: 'RDBO',
           },
           recreation_resource_reservation_info: null,
