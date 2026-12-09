@@ -80,6 +80,12 @@ export const OPTION_TABLE_MAPPINGS: Record<OptionType, TableMapping> = {
     prismaModel: 'recreation_district_code',
     archivedField: 'is_archived',
   },
+  [OPTION_TYPES.NATURAL_DISTRICT]: {
+    idField: 'org_unit_code',
+    labelField: 'org_unit_name',
+    prismaModel: 'natural_resource_org_unit',
+    distinctFields: ['org_unit_code'],
+  },
   [OPTION_TYPES.PHOTOGRAPHER_TYPE]: {
     idField: 'photographer_type_code',
     labelField: 'description',
@@ -90,11 +96,17 @@ export const OPTION_TABLE_MAPPINGS: Record<OptionType, TableMapping> = {
     labelField: 'closest_community',
     prismaModel: 'recreation_resource',
     middleware: transformClosestCommunityOptions,
+    distinctFields: ['closest_community'],
   },
   [OPTION_TYPES.REC_STATUS_CODE]: {
     idField: 'recreation_resource_status_code',
     labelField: 'description',
     prismaModel: 'recreation_resource_status_code',
+  },
+  [OPTION_TYPES.RECREATION_USER_DAYS]: {
+    idField: 'recreation_resource_user_days_code',
+    labelField: 'description',
+    prismaModel: 'recreation_resource_user_days_code',
   },
 };
 

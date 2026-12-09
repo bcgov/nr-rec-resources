@@ -64,6 +64,12 @@ export interface UpdateRecreationResourceDto {
    */
   status_code?: number;
   /**
+   * File status code (AR = Archived, HI = Issued)
+   * @type {string}
+   * @memberof UpdateRecreationResourceDto
+   */
+  rec_status_code?: UpdateRecreationResourceDtoRecStatusCodeEnum;
+  /**
    * District code (recreation district)
    * @type {string}
    * @memberof UpdateRecreationResourceDto
@@ -99,7 +105,35 @@ export interface UpdateRecreationResourceDto {
    * @memberof UpdateRecreationResourceDto
    */
   name?: string | null;
+  /**
+   * Date of the last recreation inspection for the resource
+   * @type {string}
+   * @memberof UpdateRecreationResourceDto
+   */
+  last_rec_inspection_date?: string | null;
+  /**
+   * Date of the last hazard tree assessment for the resource
+   * @type {string}
+   * @memberof UpdateRecreationResourceDto
+   */
+  last_hzrd_tree_assess_date?: string | null;
+  /**
+   * User days code (recreation user days)
+   * @type {string}
+   * @memberof UpdateRecreationResourceDto
+   */
+  recreation_user_days_code?: string | null;
 }
+
+/**
+ * @export
+ */
+export const UpdateRecreationResourceDtoRecStatusCodeEnum = {
+  Ar: 'AR',
+  Hi: 'HI',
+} as const;
+export type UpdateRecreationResourceDtoRecStatusCodeEnum =
+  (typeof UpdateRecreationResourceDtoRecStatusCodeEnum)[keyof typeof UpdateRecreationResourceDtoRecStatusCodeEnum];
 
 /**
  * Check if a given object implements the UpdateRecreationResourceDto interface.
@@ -145,6 +179,8 @@ export function UpdateRecreationResourceDtoFromJSONTyped(
             UpdateRecreationAccessCodeDtoFromJSON,
           ),
     status_code: json['status_code'] == null ? undefined : json['status_code'],
+    rec_status_code:
+      json['rec_status_code'] == null ? undefined : json['rec_status_code'],
     district_code:
       json['district_code'] == null ? undefined : json['district_code'],
     closest_community:
@@ -160,6 +196,18 @@ export function UpdateRecreationResourceDtoFromJSONTyped(
         ? undefined
         : json['driving_directions'],
     name: json['name'] == null ? undefined : json['name'],
+    last_rec_inspection_date:
+      json['last_rec_inspection_date'] == null
+        ? undefined
+        : json['last_rec_inspection_date'],
+    last_hzrd_tree_assess_date:
+      json['last_hzrd_tree_assess_date'] == null
+        ? undefined
+        : json['last_hzrd_tree_assess_date'],
+    recreation_user_days_code:
+      json['recreation_user_days_code'] == null
+        ? undefined
+        : json['recreation_user_days_code'],
   };
 }
 
@@ -189,11 +237,15 @@ export function UpdateRecreationResourceDtoToJSONTyped(
             UpdateRecreationAccessCodeDtoToJSON,
           ),
     status_code: value['status_code'],
+    rec_status_code: value['rec_status_code'],
     district_code: value['district_code'],
     closest_community: value['closest_community'],
     display_on_public_site: value['display_on_public_site'],
     site_description: value['site_description'],
     driving_directions: value['driving_directions'],
     name: value['name'],
+    last_rec_inspection_date: value['last_rec_inspection_date'],
+    last_hzrd_tree_assess_date: value['last_hzrd_tree_assess_date'],
+    recreation_user_days_code: value['recreation_user_days_code'],
   };
 }

@@ -31,7 +31,11 @@ describe('RecreationResourceService', () => {
           useValue: {
             $transaction: vi.fn(),
             recreation_resource: { findUnique: vi.fn(), findMany: vi.fn() },
-            recreation_agreement_holder: { findUnique: vi.fn() },
+            recreation_agreement_holder: {
+              findMany: vi.fn(),
+              findFirst: vi.fn(),
+            },
+            $queryRaw: vi.fn(),
             $queryRawTyped: vi.fn(),
           },
         },
@@ -64,6 +68,8 @@ describe('RecreationResourceService', () => {
 
     service = module.get<RecreationResourceService>(RecreationResourceService);
     prismaService = module.get(PrismaService);
+    // Default to schema supporting the cancelled flag unless a test overrides it.
+    (prismaService.$queryRaw as any).mockResolvedValue([{ exists: true }]);
   });
 
   describe('findOne', () => {
@@ -91,34 +97,79 @@ describe('RecreationResourceService', () => {
     });
   });
 
-  describe('findClientNumber', () => {
-    it('should return an agreement holder', async () => {
-      const mockedAgreementHolder = {
-        rec_resource_id: '00033837',
-        client_number: '01',
-        agreement_end_date: new Date(),
-        agreement_start_date: new Date(),
-        revision_count: 0,
-        updated_at: undefined,
-        updated_by: '',
-        created_at: undefined,
-        created_by: '',
-      };
+  describe('findSiteOperatorClientNumber', () => {
+    it('should return the first qualifying client number', async () => {
       vi.mocked(
-        prismaService.recreation_agreement_holder.findUnique,
-      ).mockResolvedValueOnce(mockedAgreementHolder);
+        prismaService.recreation_agreement_holder.findFirst,
+      ).mockResolvedValueOnce({ client_number: '01' } as any);
 
-      const result = await service.findClientNumber('REC0001');
+      const result = await service.findSiteOperatorClientNumber('REC0001');
 
-      expect(result).toMatch(mockedAgreementHolder.client_number);
+      expect(result).toBe('01');
+      expect(
+        prismaService.recreation_agreement_holder.findFirst,
+      ).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            rec_resource_id: 'REC0001',
+            visible_on_public_website: true,
+            cancelled: false,
+          }),
+          orderBy: { agreement_holder_id: 'asc' },
+        }),
+      );
     });
 
-    it('should return null if resource not found', async () => {
+    it('should keep displaying a partner whose agreement has expired', async () => {
       vi.mocked(
-        prismaService.recreation_agreement_holder.findUnique,
+        prismaService.recreation_agreement_holder.findFirst,
+      ).mockResolvedValueOnce({ client_number: '01' } as any);
+
+      await service.findSiteOperatorClientNumber('REC0001');
+
+      const where = vi.mocked(
+        prismaService.recreation_agreement_holder.findFirst,
+      ).mock.calls[0]?.[0]?.where as any;
+
+      // the end date plays no part: staff turn the toggle off when a partner
+      // should stop showing
+      expect(where.OR).toBeUndefined();
+      expect(where.agreement_end_date).toBeUndefined();
+    });
+
+    it('should return null when the resource has no qualifying partner', async () => {
+      vi.mocked(
+        prismaService.recreation_agreement_holder.findFirst,
       ).mockResolvedValueOnce(null);
-      const result = await service.findClientNumber('NONEXISTENT');
-      expect(result).toBeNull();
+
+      expect(
+        await service.findSiteOperatorClientNumber('NONEXISTENT'),
+      ).toBeNull();
+    });
+
+    it('should return null when the matched row has no client number', async () => {
+      vi.mocked(
+        prismaService.recreation_agreement_holder.findFirst,
+      ).mockResolvedValueOnce({ client_number: null } as any);
+
+      expect(await service.findSiteOperatorClientNumber('REC0001')).toBeNull();
+    });
+
+    it('should omit cancelled filter when schema does not include cancelled column', async () => {
+      (prismaService.$queryRaw as any).mockResolvedValueOnce([
+        { exists: false },
+      ]);
+      vi.mocked(
+        prismaService.recreation_agreement_holder.findFirst,
+      ).mockResolvedValueOnce({ client_number: '01' } as any);
+
+      await service.findSiteOperatorClientNumber('REC0001');
+
+      const where = vi.mocked(
+        prismaService.recreation_agreement_holder.findFirst,
+      ).mock.calls[0]?.[0]?.where as Record<string, unknown>;
+
+      expect(where.cancelled).toBeUndefined();
     });
   });
 
@@ -350,7 +401,7 @@ describe('RecreationResourceService', () => {
           recreation_resource_document: [],
           recreation_district_code: {
             district_code: 'RDBO',
-            description: 'Boundary-South Okanagan',
+            description: 'South Okanagan – Boundary',
           },
           recreation_resource_reservation_info: null,
           _count: { recreation_defined_campsite: 3 },
@@ -419,9 +470,9 @@ describe('RecreationResourceService', () => {
           ],
           site_point_geometry:
             '{"type":"Point","coordinates":[1517313.7088,514447.53]}',
-          top_access_status_grouplabel: 'Open',
+          top_access_status_grouplabel: null,
           recreation_district: {
-            description: 'Boundary-South Okanagan',
+            description: 'South Okanagan – Boundary',
             district_code: 'RDBO',
           },
           recreation_resource_reservation_info: null,

@@ -135,6 +135,7 @@ export class S3Service {
    * Generate a presigned URL for downloading an object from S3
    * @param key - The S3 object key
    * @param expiresIn - URL expiration time in seconds (default: 3600 = 1 hour)
+   * @param downloadFileName - Optional name the browser saves the file as (ignored by LocalStack direct URLs)
    * @returns Presigned URL or direct LocalStack URL
    * @throws BadRequestException if key is invalid
    * @throws InternalServerErrorException if URL generation fails
@@ -142,6 +143,7 @@ export class S3Service {
   async getSignedUrl(
     key: string,
     expiresIn: number = DEFAULT_PRESIGNED_URL_EXPIRY,
+    downloadFileName?: string,
   ): Promise<string> {
     if (!key?.trim()) {
       throw new BadRequestException('S3 key is required');
@@ -165,6 +167,9 @@ export class S3Service {
       const command = new GetObjectCommand({
         Bucket: this.bucketName,
         Key: key.trim(),
+        ...(downloadFileName && {
+          ResponseContentDisposition: `attachment; filename="${downloadFileName.replace(/"/g, '')}"`,
+        }),
       });
 
       return await getSignedUrl(this.s3Client, command, { expiresIn });
@@ -316,6 +321,114 @@ export class S3Service {
 
       // Other errors
       const errorMessage = `Failed to check file existence for "${filename}" in bucket "${this.bucketName}"`;
+      this.logger.error(`${errorMessage}: ${error.message}`, error.stack);
+      throw new InternalServerErrorException(errorMessage);
+    }
+  }
+
+  /**
+   * Upload a file buffer to an explicit S3 object key.
+   * Use this when the caller controls the full storage path.
+   */
+  async uploadFileToKey(
+    key: string,
+    file: Buffer,
+    contentType: string = 'application/pdf',
+  ): Promise<string> {
+    if (!key?.trim()) {
+      throw new BadRequestException('S3 key is required');
+    }
+    if (!file || file.length === 0) {
+      throw FileValidationException.fileBufferEmpty();
+    }
+    if (!contentType?.trim()) {
+      throw new BadRequestException('Content type is required');
+    }
+
+    const normalizedKey = key.trim();
+
+    try {
+      this.logger.debug(
+        `Uploading file to S3 - Key: ${normalizedKey}, Size: ${file.length} bytes`,
+      );
+
+      await this.s3Client.send(
+        new PutObjectCommand({
+          Bucket: this.bucketName,
+          Key: normalizedKey,
+          Body: file,
+          ContentType: contentType.trim(),
+        }),
+      );
+
+      this.logger.log(
+        `File uploaded successfully to S3 - Key: ${normalizedKey}`,
+      );
+      return normalizedKey;
+    } catch (error) {
+      const errorMessage = `Failed to upload file to key "${normalizedKey}" in bucket "${this.bucketName}"`;
+      this.logger.error(`${errorMessage}: ${error.message}`, error.stack);
+      throw new InternalServerErrorException(errorMessage);
+    }
+  }
+
+  /**
+   * Write a JSON document to S3, overwriting any existing object at the key.
+   * @param key - The S3 object key
+   * @param value - Value to serialize as the object body
+   * @throws BadRequestException if key is invalid
+   * @throws InternalServerErrorException if the write fails
+   */
+  async putJson(key: string, value: unknown): Promise<void> {
+    if (!key?.trim()) {
+      throw new BadRequestException('S3 key is required');
+    }
+
+    try {
+      await this.s3Client.send(
+        new PutObjectCommand({
+          Bucket: this.bucketName,
+          Key: key.trim(),
+          Body: JSON.stringify(value),
+          ContentType: 'application/json',
+        }),
+      );
+    } catch (error) {
+      const errorMessage = `Failed to write JSON for key "${key}" in bucket "${this.bucketName}"`;
+      this.logger.error(`${errorMessage}: ${error.message}`, error.stack);
+      throw new InternalServerErrorException(errorMessage);
+    }
+  }
+
+  /**
+   * Check whether an object exists at the given key.
+   * @param key - The S3 object key
+   * @returns true when the object exists, false when it does not
+   * @throws BadRequestException if key is invalid
+   * @throws InternalServerErrorException if the check fails for any other reason
+   */
+  async objectExists(key: string): Promise<boolean> {
+    if (!key?.trim()) {
+      throw new BadRequestException('S3 key is required');
+    }
+
+    try {
+      await this.s3Client.send(
+        new HeadObjectCommand({
+          Bucket: this.bucketName,
+          Key: key.trim(),
+        }),
+      );
+      return true;
+    } catch (error) {
+      if (
+        error.name === 'NotFound' ||
+        error.$metadata?.httpStatusCode === 404
+      ) {
+        return false;
+      }
+
+      const errorMessage = `Failed to check for key "${key}" in bucket "${this.bucketName}"`;
       this.logger.error(`${errorMessage}: ${error.message}`, error.stack);
       throw new InternalServerErrorException(errorMessage);
     }

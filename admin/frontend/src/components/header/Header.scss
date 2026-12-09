@@ -3,6 +3,7 @@
 .header {
   &.main {
     background-color: $colorBlue;
+    z-index: 1050; // below the modal (z-index: 1055)
   }
 
   &__logo {

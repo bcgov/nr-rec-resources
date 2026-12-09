@@ -74,6 +74,13 @@ export const MAP_PROJECTION_WEB_MERCATOR = 'EPSG:3857';
 export const MAP_PROJECTION_WGS84 = 'EPSG:4326';
 
 /**
+ * proj4 definition string for BC Albers (EPSG:3005).
+ * Used wherever proj4 needs to be configured with this projection.
+ */
+export const BC_ALBERS_PROJ4_DEF =
+  '+proj=aea +lat_0=45 +lon_0=-126 +lat_1=50 +lat_2=58.5 +x_0=1000000 +y_0=0 +ellps=GRS80 +towgs84=0,0,0,0,0,0,0 +units=m +no_defs +type=crs';
+
+/**
  * Default map center coordinates in Web Mercator (EPSG:3857) projection
  * Centered on Williams Lake, British Columbia
  */
@@ -99,6 +106,38 @@ export const MAP_URLS = {
     'https://tiles.arcgis.com/tiles/ubm4tcTYICKBpist/arcgis/rest/services/BC_BASEMAP_20240307/VectorTileServer/tile/{z}/{x}/{y}.pbf',
   styles:
     'https://www.arcgis.com/sharing/rest/content/items/b1624fea73bd46c681fab55be53d96ae/resources/styles/root.json',
+};
+
+export const BASE_LAYER_URLS = {
+  CANADA_HILLSHADE_TILE_LAYER:
+    'https://tiles.arcgis.com/tiles/B6yKvIZqzuOr0jBR/arcgis/rest/services/Canada_Hillshade/MapServer/tile/{z}/{y}/{x}',
+  WORLD_HILLSHADE_TILE_LAYER:
+    'https://services.arcgisonline.com/arcgis/rest/services/Elevation/World_Hillshade/MapServer/tile/{z}/{y}/{x}',
+  ESRI_WORLD_IMAGERY_LAYER:
+    'https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+};
+
+export const WORLD_BASEMAP_V2_URLS = {
+  VECTOR_TILE_URL:
+    'https://basemaps.arcgis.com/arcgis/rest/services/World_Basemap_v2/VectorTileServer/tile/{z}/{y}/{x}.pbf',
+  STYLE_URL:
+    'https://basemaps.arcgis.com/arcgis/rest/services/World_Basemap_v2/VectorTileServer/resources/styles/root.json',
+};
+
+export const BC_BASE_LAYER_URLS = {
+  VECTOR_TILE_URL:
+    'https://tiles.arcgis.com/tiles/ubm4tcTYICKBpist/arcgis/rest/services/BC_BASEMAP_20240307/VectorTileServer/tile/{z}/{x}/{y}.pbf',
+  STYLE_URL:
+    'https://www.arcgis.com/sharing/rest/content/items/b1624fea73bd46c681fab55be53d96ae/resources/styles/root.json',
+};
+
+export const CANADA_TOPO_LAYER_URLS = {
+  VECTOR_TILE_URL:
+    'https://tiles.arcgis.com/tiles/B6yKvIZqzuOr0jBR/arcgis/rest/services/Canada_Topographic/VectorTileServer/tile/{z}/{y}/{x}.pbf',
+  STYLE_URL_BASIC:
+    'https://www.arcgis.com/sharing/rest/content/items/85e2f70a08494305b60af53bd6fd5cbe/resources/styles/root.json',
+  STYLE_URL_FULL:
+    'https://tiles.arcgis.com/tiles/B6yKvIZqzuOr0jBR/arcgis/rest/services/Canada_Topographic/VectorTileServer/resources/styles/root.json',
 };
 
 /**

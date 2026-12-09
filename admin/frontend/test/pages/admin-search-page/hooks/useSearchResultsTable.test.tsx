@@ -5,14 +5,9 @@ import { useSearchResultsTable } from '@/pages/search/hooks/useSearchResultsTabl
 import type { AdminSearchResultRow } from '@/pages/search/types';
 
 const mockNavigate = vi.fn();
-const mockUseAuthorizations = vi.fn();
 
 vi.mock('@tanstack/react-router', () => ({
   useNavigate: () => mockNavigate,
-}));
-
-vi.mock('@/hooks/useAuthorizations', () => ({
-  useAuthorizations: () => mockUseAuthorizations(),
 }));
 
 function createPagination(pageIndex = 0) {
@@ -41,8 +36,6 @@ const rows: AdminSearchResultRow[] = [
     feeType: 'Reservable, Has fees',
     definedCampsites: '3',
     closestCommunity: 'Hope',
-    status: 'Open',
-    statusCode: 1,
     visible: true,
     publicAccessStatus: 'Restricted',
     recStatusCode: 'AR',
@@ -53,7 +46,6 @@ const rows: AdminSearchResultRow[] = [
 describe('useSearchResultsTable', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mockUseAuthorizations.mockReturnValue({ canViewFeatureFlag: false });
   });
 
   it('returns the visible columns and loading or empty status message', () => {
@@ -159,9 +151,7 @@ describe('useSearchResultsTable', () => {
     });
   });
 
-  it('shows feature-flagged public access columns when authorized and renders the badge cell', () => {
-    mockUseAuthorizations.mockReturnValue({ canViewFeatureFlag: true });
-
+  it('shows the public access column and renders the badge cell', () => {
     const { result } = renderHook(() =>
       useSearchResultsTable({
         rows,
@@ -184,7 +174,6 @@ describe('useSearchResultsTable', () => {
     );
     const nameHeader = columnsById.name.header as () => ReactNode;
     const nameCell = columnsById.name.cell as (props: unknown) => ReactNode;
-    const statusCell = columnsById.status.cell as (props: unknown) => ReactNode;
     const fileStatusCell = columnsById.file_status.cell as (
       props: unknown,
     ) => ReactNode;
@@ -205,7 +194,6 @@ describe('useSearchResultsTable', () => {
         <tbody>
           <tr>
             <td>{nameCell({ row: { original: rows[0] } })}</td>
-            <td>{statusCell({ row: { original: rows[0] } })}</td>
             <td>{fileStatusCell({ row: { original: rows[0] } })}</td>
             <td>{visibleCell({ row: { original: rows[0] } })}</td>
             <td>{publicAccessCell({ row: { original: rows[0] } })}</td>
@@ -218,7 +206,6 @@ describe('useSearchResultsTable', () => {
       screen.getByRole('button', { name: 'Sort by Name (ascending)' }),
     ).toBeInTheDocument();
     expect(screen.getByText('Blue Lake')).toBeInTheDocument();
-    expect(screen.getByText('Open')).toBeInTheDocument();
     expect(screen.getByText('Archived')).toBeInTheDocument();
     expect(screen.getByText('Visible')).toBeInTheDocument();
     expect(screen.getByText('Restricted')).toBeInTheDocument();

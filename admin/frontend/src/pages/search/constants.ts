@@ -13,9 +13,9 @@ export type EditableAdminSearchFilters = Pick<
   | 'type'
   | 'district'
   | 'activities'
-  | 'status'
   | 'access'
   | 'closestCommunity'
+  | 'visibleOnWebsite'
   | 'establishment_date_from'
   | 'establishment_date_to'
   | 'established'
@@ -31,12 +31,12 @@ export const DEFAULT_ADMIN_SEARCH_STATE: AdminSearchRouteState = {
   type: [],
   district: [],
   activities: [],
-  status: [],
   establishment_date_from: undefined,
   establishment_date_to: undefined,
   access: [],
   established: undefined,
   closestCommunity: [],
+  visibleOnWebsite: undefined,
   publicAccessStatus: [],
   recStatus: [],
 };
@@ -50,9 +50,9 @@ export const EMPTY_ADMIN_SEARCH_FILTERS: EditableAdminSearchFilters = {
   type: [],
   district: [],
   activities: [],
-  status: [],
   access: [],
   closestCommunity: [],
+  visibleOnWebsite: undefined,
   establishment_date_from: undefined,
   establishment_date_to: undefined,
   established: undefined,
@@ -81,12 +81,6 @@ export const ADMIN_SEARCH_MULTISELECT_FILTER_FIELDS = [
     isSelect: true,
   },
   {
-    key: 'status',
-    label: 'Status',
-    controlId: 'admin-search-filter-status',
-    optionsKey: 'statusOptions',
-  },
-  {
     key: 'activities',
     label: 'Activities',
     controlId: 'admin-search-filter-activities',
@@ -106,11 +100,17 @@ export const ADMIN_SEARCH_MULTISELECT_FILTER_FIELDS = [
     optionsKey: 'closestCommunityOptions',
   },
   {
+    key: 'visibleOnWebsite',
+    label: 'Visible on website',
+    controlId: 'admin-search-filter-website-visibility',
+    optionsKey: 'visibleOnWebsiteOptions',
+    isSelect: true,
+  },
+  {
     key: 'publicAccessStatus',
     label: 'Public access status',
     controlId: 'admin-search-filter-public-access-status',
     optionsKey: 'publicAccessStatusOptions',
-    isFeatureFlagged: true,
   },
   {
     key: 'recStatus',
@@ -132,6 +132,11 @@ export const PUBLIC_ACCESS_STATUS_OPTIONS = [
   { id: 'Limited access', label: 'Limited access' },
   { id: 'Restricted', label: 'Restricted' },
   { id: 'Closed', label: 'Closed' },
+] as const;
+
+export const WEBSITE_VISIBILITY_OPTIONS = [
+  { id: 'visible', label: 'Yes' },
+  { id: 'hidden', label: 'No' },
 ] as const;
 
 export const ADMIN_SEARCH_STORAGE_KEYS = {

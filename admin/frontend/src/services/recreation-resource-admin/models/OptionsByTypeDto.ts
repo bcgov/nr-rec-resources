@@ -58,9 +58,11 @@ export const OptionsByTypeDtoTypeEnum = {
   ControlAccessCode: 'controlAccessCode',
   RiskRatingCode: 'riskRatingCode',
   District: 'district',
+  NaturalDistrict: 'naturalDistrict',
   PhotographerType: 'photographerType',
   ClosestCommunity: 'closestCommunity',
   RecStatusCode: 'recStatusCode',
+  RecreationUserDays: 'recreationUserDays',
 } as const;
 export type OptionsByTypeDtoTypeEnum =
   (typeof OptionsByTypeDtoTypeEnum)[keyof typeof OptionsByTypeDtoTypeEnum];

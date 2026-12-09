@@ -322,7 +322,7 @@ export class RecreationResourceController {
 
   @Get(':id/site-operator')
   @ApiOperation({
-    summary: 'Find site operator by resource ID',
+    summary: 'Find the publicly visible partner for a resource',
     operationId: 'getSiteOperatorById',
   })
   @ApiParam({
@@ -334,25 +334,39 @@ export class RecreationResourceController {
   })
   @ApiResponse({
     status: 200,
-    description: 'Site operator found',
+    description:
+      'The partner shown publicly for the resource, or null when it has none.',
     type: SiteOperatorDto,
   })
-  @ApiResponse({ status: 404, description: 'Site operator not found' })
-  async findSiteOperator(@Param('id') id: string): Promise<SiteOperatorDto> {
+  async findSiteOperator(
+    @Param('id') id: string,
+  ): Promise<SiteOperatorDto | null> {
     const clientNumber =
-      await this.recreationResourceService.findClientNumber(id);
-    if (!clientNumber)
-      throw new HttpException({ data: 'Site operator not found' }, 404);
+      await this.recreationResourceService.findSiteOperatorClientNumber(id);
 
-    const r = await this.fsaResourceService.findByClientNumber(clientNumber);
+    if (!clientNumber) {
+      return null;
+    }
+
+    let operator: Awaited<ReturnType<FsaResourceService['findByClientNumber']>>;
+    try {
+      operator = await this.fsaResourceService.findByClientNumber(clientNumber);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'unknown error';
+      console.warn(
+        `Failed to resolve site operator for resource ${id} and client ${clientNumber}: ${message}`,
+      );
+      return null;
+    }
+
     return {
-      clientName: r.clientName,
-      clientNumber: r.clientNumber,
-      clientStatusCode: r.clientStatusCode,
-      clientTypeCode: r.clientTypeCode,
-      legalFirstName: r.legalFirstName,
-      legalMiddleName: r.legalMiddleName,
-      acronym: r.acronym,
+      clientName: operator.clientName,
+      clientNumber: operator.clientNumber,
+      clientStatusCode: operator.clientStatusCode,
+      clientTypeCode: operator.clientTypeCode,
+      legalFirstName: operator.legalFirstName,
+      legalMiddleName: operator.legalMiddleName,
+      acronym: operator.acronym,
     } as SiteOperatorDto;
   }
 }

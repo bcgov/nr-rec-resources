@@ -29,7 +29,7 @@ env:
 
 permissions:
   id-token: write # This is required for requesting the JWT
-  contents: write # This is required for actions/checkout
+  contents: read # actions/checkout only needs read access
   packages: write
   pull-requests: write
 
@@ -76,7 +76,8 @@ jobs:
     secrets: inherit
   deploy-cloudfront:
     name: Deploys Cloudfront
-    needs: deploy-storage
+    # waits for the api so the CSP reads the same api URL the UI gets built with
+    needs: [deploy-storage, deploy-api]
     uses: ./.github/workflows/.aws-deployer.yml
     concurrency:
       group: deploy-cloudfront-${{ inputs.app }}-${{ inputs.app_env }}
@@ -116,14 +117,16 @@ jobs:
           VITE_RECREATION_RESOURCE_ASSETS_BASE_URL: ${{ secrets.VITE_RECREATION_RESOURCE_ASSETS_BASE_URL }}
           VITE_API_BASE_URL: ${{ needs.deploy-api.outputs.API_GW_URL }}/api
           VITE_MATOMO_URL: ${{ secrets.VITE_MATOMO_URL }}
-          VITE_MATOMO_SITE_ID: ${{ secrets.VITE_MATOMO_SITE_ID }}
+          VITE_MATOMO_SITE_ID: ${{ inputs.app == 'admin' && secrets.ADMIN_MATOMO_SITE_ID || inputs.app != 'admin' && secrets.VITE_MATOMO_SITE_ID || '' }}
           VITE_SEARCH_CITIES_API_URL: ${{ secrets.VITE_SEARCH_CITIES_API_URL }}
+          VITE_ALERT_BANNER_MESSAGE: ${{ vars.VITE_ALERT_BANNER_MESSAGE }}
           S3_BUCKET_ARN: ${{ needs.deploy-cloudfront.outputs.S3_BUCKET_ARN }}
           CF_DISTRIBUTION_ID: ${{ needs.deploy-cloudfront.outputs.CF_DISTRIBUTION_ID }}
           VITE_KEYCLOAK_AUTH_SERVER_URL: ${{ secrets.KEYCLOAK_AUTH_SERVER_URL }}
           VITE_KEYCLOAK_REALM: ${{ secrets.KEYCLOAK_REALM }}
           VITE_KEYCLOAK_CLIENT_ID: ${{ secrets.KEYCLOAK_CLIENT_ID }}
           VITE_STAFF_ADMIN_URL: ${{ secrets.VITE_STAFF_ADMIN_URL }}
+          VITE_SNCSC_WEB_URL: ${{ secrets.VITE_SNCSC_WEB_URL }}
           FONT_AWESOME_PRO_TOKEN: ${{ secrets.FONT_AWESOME_PRO_TOKEN }}
         run: |
           echo "VITE_RECREATION_RESOURCE_ASSETS_BASE_URL: $VITE_RECREATION_RESOURCE_ASSETS_BASE_URL"

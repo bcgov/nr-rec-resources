@@ -7,9 +7,6 @@ vi.mock('@/components', () => ({
   CustomBadge: ({ label }: any) => (
     <span data-testid="custom-badge">{label}</span>
   ),
-  AdminStatusBadge: ({ label }: any) => (
-    <span data-testid="admin-status-badge">{label}</span>
-  ),
   FileStatusBadge: ({ code, label }: any) => {
     if (!code) return null;
     return (
@@ -18,6 +15,10 @@ vi.mock('@/components', () => ({
       </span>
     );
   },
+  PublicAccessStatusBadge: ({ label }: any) => (
+    <span data-testid="public-access-status-badge">{label}</span>
+  ),
+  PUBLIC_ACCESS_STATUS_OPEN: 'Open',
 }));
 
 vi.mock('@/components/clamp-lines', () => ({
@@ -61,17 +62,19 @@ describe('ResourceHeaderSection', () => {
     );
   });
 
-  it('renders admin status badge when recreation_status_description is provided', () => {
-    const resourceWithAdminStatus = {
+  it('never renders the FTA recreation status', () => {
+    const resource = {
       ...baseResource,
-      recreation_status_description: 'Currently Open',
-      recreation_status_code: 1,
+      recreation_status_description: 'Closed',
+      recreation_status_code: 2,
+      access_status_grouplabel: 'Limited access',
     } as unknown as RecreationResourceDetailUIModel;
 
-    render(<ResourceHeaderSection recResource={resourceWithAdminStatus} />);
+    render(<ResourceHeaderSection recResource={resource} />);
 
-    expect(screen.getByTestId('admin-status-badge')).toHaveTextContent(
-      'Currently Open',
+    expect(screen.queryByText('Closed')).not.toBeInTheDocument();
+    expect(screen.getByTestId('public-access-status-badge')).toHaveTextContent(
+      'Limited access',
     );
   });
 
@@ -85,6 +88,32 @@ describe('ResourceHeaderSection', () => {
     render(<ResourceHeaderSection recResource={resourceWithoutStatus} />);
 
     expect(screen.getByTestId('file-status-badge')).toHaveTextContent('PE');
+  });
+
+  it('renders the public access status pill using the advisory label', () => {
+    const resource = {
+      ...baseResource,
+      access_status_grouplabel: 'Limited access',
+    } as unknown as RecreationResourceDetailUIModel;
+
+    render(<ResourceHeaderSection recResource={resource} />);
+
+    expect(screen.getByTestId('public-access-status-badge')).toHaveTextContent(
+      'Limited access',
+    );
+  });
+
+  it('falls back to Open when the resource has no advisories on file', () => {
+    const resource = {
+      ...baseResource,
+      access_status_grouplabel: null,
+    } as unknown as RecreationResourceDetailUIModel;
+
+    render(<ResourceHeaderSection recResource={resource} />);
+
+    expect(screen.getByTestId('public-access-status-badge')).toHaveTextContent(
+      'Open',
+    );
   });
 
   it('does not render status badge when rec status code is missing', () => {

@@ -34,8 +34,8 @@ describe('RecResource Advisories Index Route', () => {
     ).toBeInTheDocument();
     expect(mockRoleRouteGuard).toHaveBeenCalledWith(
       expect.objectContaining({
-        requireAny: ['rst-viewer', 'rst-admin'],
-        redirectTo: '/rec-resource/REC123/files',
+        requireAny: ['rst-idir-viewer', 'rst-viewer', 'rst-admin'],
+        redirectTo: '/rec-resource/REC123/images-and-documents',
         children: expect.anything(),
       }),
     );

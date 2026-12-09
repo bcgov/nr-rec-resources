@@ -1,4 +1,5 @@
 import { GroupedOptions } from '@/components/form/GroupedMultiSelectField';
+import { buildAccessOptionValue } from '../utils/accessOptionValue';
 import {
   RecreationResourceOptionUIModel,
   useGetRecreationResourceOptions,
@@ -26,6 +27,7 @@ export const useResourceOptions = (options?: UseResourceOptionsParams) => {
     'recreationStatus',
     'riskRatingCode',
     'district',
+    'recreationUserDays',
   ]);
 
   const [
@@ -35,23 +37,36 @@ export const useResourceOptions = (options?: UseResourceOptionsParams) => {
     recreationStatusOptions,
     riskRatingCodeOptions,
     districtOptions,
+    recreationUserDaysOptions,
   ] = resourceOptions || [];
 
   const groupedAccessOptions = useMemo(() => {
     const groups: GroupedOptions[] = [];
 
     accessOptions?.options.forEach((accessOption) => {
+      const accessCode = accessOption.id || '';
+      const accessLabel = accessOption.label || '';
+
+      if (!accessCode) {
+        return;
+      }
+
       const groupedOptions: GroupedOptions = {
-        label: accessOption.label,
+        label: accessLabel,
         options: [],
       };
 
       accessOption.children?.forEach((child) => {
+        // nothing selectable without a code to save
+        if (!child.id) {
+          return;
+        }
+
         groupedOptions.options.push({
           label: child.label || '',
-          value: child.id || '',
-          group: accessOption.id || '',
-          groupLabel: accessOption.label || '',
+          value: buildAccessOptionValue(accessCode, child.id),
+          group: accessCode,
+          groupLabel: accessLabel,
         });
       });
 
@@ -72,6 +87,12 @@ export const useResourceOptions = (options?: UseResourceOptionsParams) => {
 
     return [noneOption, ...(riskRatingCodeOptions?.options ?? [])];
   }, [riskRatingCodeOptions]);
+
+  const recreationUserDaysOptionsWithNoneOption = useMemo(() => {
+    const noneOption = { id: null, label: 'None' } as const;
+
+    return [noneOption, ...(recreationUserDaysOptions?.options ?? [])];
+  }, [recreationUserDaysOptions]);
 
   const districtOptionsWithNoneOption = useMemo(() => {
     const noneOption: RecreationResourceOptionUIModel = {
@@ -112,6 +133,7 @@ export const useResourceOptions = (options?: UseResourceOptionsParams) => {
     accessOptions: accessOptions?.options ?? [],
     recreationStatusOptions: recreationStatusOptions?.options ?? [],
     groupedAccessOptions,
+    recreationUserDaysOptions: recreationUserDaysOptionsWithNoneOption,
     isLoading,
   };
 };

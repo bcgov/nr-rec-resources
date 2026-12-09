@@ -15,21 +15,30 @@
 import * as runtime from '../runtime';
 import type {
   AdminSearchResponseDto,
+  ArchiveRecreationResourceById200Response,
   BadRequestResponseDto,
   ConsentFormDownloadResponseDto,
   CreateRecreationFeeDto,
+  CreateRecreationMapFeaturesDto,
+  CreateRecreationNoteDto,
   CreateTrailDto,
   EstablishmentOrderDocDto,
+  ExhibitADocDto,
   ExportPreviewResponseDto,
   FinalizeDocUploadRequestDto,
+  FinalizeExhibitAUploadRequestDto,
   ListExportDatasetsResponseDto,
+  NextRecResourceIdDto,
   OptionDto,
   OptionsByTypeDto,
+  PendingMapFeatureRequestsResponseDto,
   PresignDocUploadResponseDto,
+  PresignExhibitAUploadResponseDto,
   PresignImageUploadResponseDto,
   RecreationActivityDto,
   RecreationFeatureDto,
   RecreationFeeDto,
+  RecreationNoteDto,
   RecreationResourceAdvisoryDto,
   RecreationResourceDetailDto,
   RecreationResourceDocDto,
@@ -42,6 +51,7 @@ import type {
   UpdateFeaturesDto,
   UpdateImageConsentPatchDto,
   UpdateRecreationFeeDto,
+  UpdateRecreationNoteDto,
   UpdateRecreationResourceDto,
   UpdateRecreationResourceGeospatialDto,
   UpdateRecreationResourceReservationDto,
@@ -50,28 +60,44 @@ import type {
 import {
   AdminSearchResponseDtoFromJSON,
   AdminSearchResponseDtoToJSON,
+  ArchiveRecreationResourceById200ResponseFromJSON,
+  ArchiveRecreationResourceById200ResponseToJSON,
   BadRequestResponseDtoFromJSON,
   BadRequestResponseDtoToJSON,
   ConsentFormDownloadResponseDtoFromJSON,
   ConsentFormDownloadResponseDtoToJSON,
   CreateRecreationFeeDtoFromJSON,
   CreateRecreationFeeDtoToJSON,
+  CreateRecreationMapFeaturesDtoFromJSON,
+  CreateRecreationMapFeaturesDtoToJSON,
+  CreateRecreationNoteDtoFromJSON,
+  CreateRecreationNoteDtoToJSON,
   CreateTrailDtoFromJSON,
   CreateTrailDtoToJSON,
   EstablishmentOrderDocDtoFromJSON,
   EstablishmentOrderDocDtoToJSON,
+  ExhibitADocDtoFromJSON,
+  ExhibitADocDtoToJSON,
   ExportPreviewResponseDtoFromJSON,
   ExportPreviewResponseDtoToJSON,
   FinalizeDocUploadRequestDtoFromJSON,
   FinalizeDocUploadRequestDtoToJSON,
+  FinalizeExhibitAUploadRequestDtoFromJSON,
+  FinalizeExhibitAUploadRequestDtoToJSON,
   ListExportDatasetsResponseDtoFromJSON,
   ListExportDatasetsResponseDtoToJSON,
+  NextRecResourceIdDtoFromJSON,
+  NextRecResourceIdDtoToJSON,
   OptionDtoFromJSON,
   OptionDtoToJSON,
   OptionsByTypeDtoFromJSON,
   OptionsByTypeDtoToJSON,
+  PendingMapFeatureRequestsResponseDtoFromJSON,
+  PendingMapFeatureRequestsResponseDtoToJSON,
   PresignDocUploadResponseDtoFromJSON,
   PresignDocUploadResponseDtoToJSON,
+  PresignExhibitAUploadResponseDtoFromJSON,
+  PresignExhibitAUploadResponseDtoToJSON,
   PresignImageUploadResponseDtoFromJSON,
   PresignImageUploadResponseDtoToJSON,
   RecreationActivityDtoFromJSON,
@@ -80,6 +106,8 @@ import {
   RecreationFeatureDtoToJSON,
   RecreationFeeDtoFromJSON,
   RecreationFeeDtoToJSON,
+  RecreationNoteDtoFromJSON,
+  RecreationNoteDtoToJSON,
   RecreationResourceAdvisoryDtoFromJSON,
   RecreationResourceAdvisoryDtoToJSON,
   RecreationResourceDetailDtoFromJSON,
@@ -104,6 +132,8 @@ import {
   UpdateImageConsentPatchDtoToJSON,
   UpdateRecreationFeeDtoFromJSON,
   UpdateRecreationFeeDtoToJSON,
+  UpdateRecreationNoteDtoFromJSON,
+  UpdateRecreationNoteDtoToJSON,
   UpdateRecreationResourceDtoFromJSON,
   UpdateRecreationResourceDtoToJSON,
   UpdateRecreationResourceGeospatialDtoFromJSON,
@@ -113,6 +143,10 @@ import {
   UpdateTrailDtoFromJSON,
   UpdateTrailDtoToJSON,
 } from '../models/index';
+
+export interface ArchiveRecreationResourceByIdRequest {
+  recResourceId: string;
+}
 
 export interface CreateEstablishmentOrderDocRequest {
   recResourceId: string;
@@ -136,6 +170,16 @@ export interface CreateRecreationResourceFeeRequest {
   createRecreationFeeDto: CreateRecreationFeeDto;
 }
 
+export interface CreateRecreationResourceMapFeaturesRequest {
+  recResourceId: string;
+  createRecreationMapFeaturesDto: CreateRecreationMapFeaturesDto;
+}
+
+export interface CreateRecreationResourceNoteRequest {
+  recResourceId: string;
+  createRecreationNoteDto: CreateRecreationNoteDto;
+}
+
 export interface CreateTrailRequest {
   recResourceId: string;
   createTrailDto: CreateTrailDto;
@@ -151,6 +195,11 @@ export interface DeleteEstablishmentOrderDocRequest {
   s3Key: string;
 }
 
+export interface DeleteExhibitADocRequest {
+  recResourceId: string;
+  documentId: string;
+}
+
 export interface DeleteImageResourceRequest {
   recResourceId: string;
   imageId: string;
@@ -159,6 +208,11 @@ export interface DeleteImageResourceRequest {
 export interface DeleteRecreationResourceFeeRequest {
   recResourceId: string;
   feeId: number;
+}
+
+export interface DeleteRecreationResourceNoteRequest {
+  recResourceId: string;
+  noteId: string;
 }
 
 export interface DeleteTrailRequest {
@@ -170,11 +224,17 @@ export interface DownloadExportCsvRequest {
   dataset: DownloadExportCsvDatasetEnum;
   district?: string;
   resourceType?: string;
+  includeArchived?: boolean;
 }
 
 export interface FinalizeDocUploadRequest {
   recResourceId: string;
   finalizeDocUploadRequestDto: FinalizeDocUploadRequestDto;
+}
+
+export interface FinalizeExhibitAUploadRequest {
+  recResourceId: string;
+  finalizeExhibitAUploadRequestDto: FinalizeExhibitAUploadRequestDto;
 }
 
 export interface FinalizeImageUploadRequest {
@@ -197,6 +257,10 @@ export interface GetAllEstablishmentOrderDocsRequest {
   recResourceId: string;
 }
 
+export interface GetAllExhibitADocsRequest {
+  recResourceId: string;
+}
+
 export interface GetConsentFormDownloadUrlRequest {
   recResourceId: string;
   imageId: string;
@@ -210,6 +274,7 @@ export interface GetExportPreviewRequest {
   dataset: GetExportPreviewDatasetEnum;
   district?: string;
   resourceType?: string;
+  includeArchived?: boolean;
   limit?: number;
 }
 
@@ -221,12 +286,20 @@ export interface GetImagesByRecResourceIdRequest {
   recResourceId: string;
 }
 
+export interface GetMapFeatureRequestsByRecResourceIdRequest {
+  recResourceId: string;
+}
+
 export interface GetOptionsByTypeRequest {
   type: GetOptionsByTypeTypeEnum;
 }
 
 export interface GetOptionsByTypesRequest {
   types: Array<GetOptionsByTypesTypesEnum>;
+}
+
+export interface GetPendingRequestAdjudicationReportRequest {
+  applicationGuid: string;
 }
 
 export interface GetRecreationResourceAdvisoriesRequest {
@@ -245,12 +318,20 @@ export interface GetRecreationResourceGeospatialRequest {
   recResourceId: string;
 }
 
+export interface GetRecreationResourceNotesRequest {
+  recResourceId: string;
+}
+
 export interface GetRecreationResourceReservationRequest {
   recResourceId: string;
 }
 
 export interface GetRecreationResourceSuggestionsRequest {
   searchTerm: string;
+}
+
+export interface GetRecreationResourceSummaryByIdRequest {
+  recResourceId: string;
 }
 
 export interface GetTrailsByRecResourceIdRequest {
@@ -260,6 +341,12 @@ export interface GetTrailsByRecResourceIdRequest {
 export interface PresignDocUploadRequest {
   recResourceId: string;
   fileName: string;
+}
+
+export interface PresignExhibitAUploadRequest {
+  recResourceId: string;
+  fileName: string;
+  applicationGuid: string;
 }
 
 export interface PresignImageUploadRequest {
@@ -281,6 +368,7 @@ export interface SearchRecreationResourcesRequest {
   establishmentDateFrom?: string;
   establishmentDateTo?: string;
   established?: SearchRecreationResourcesEstablishedEnum;
+  displayOnPublicSite?: Array<string>;
   publicAccessStatus?: Array<string>;
   recStatus?: Array<string>;
 }
@@ -317,6 +405,12 @@ export interface UpdateRecreationResourceGeospatialRequest {
   updateRecreationResourceGeospatialDto: UpdateRecreationResourceGeospatialDto;
 }
 
+export interface UpdateRecreationResourceNoteRequest {
+  recResourceId: string;
+  noteId: string;
+  updateRecreationNoteDto: UpdateRecreationNoteDto;
+}
+
 export interface UpdateRecreationResourceReservationRequest {
   recResourceId: string;
   updateRecreationResourceReservationDto: UpdateRecreationResourceReservationDto;
@@ -332,6 +426,70 @@ export interface UpdateTrailRequest {
  *
  */
 export class RecreationResourcesApi extends runtime.BaseAPI {
+  /**
+   * Archives a recreation resource. Changes the rec_status_code to AR.
+   * Archive recreation resource by ID
+   */
+  async archiveRecreationResourceByIdRaw(
+    requestParameters: ArchiveRecreationResourceByIdRequest,
+    initOverrides?: RequestInit | runtime.InitOverrideFunction,
+  ): Promise<runtime.ApiResponse<ArchiveRecreationResourceById200Response>> {
+    if (requestParameters['recResourceId'] == null) {
+      throw new runtime.RequiredError(
+        'recResourceId',
+        'Required parameter "recResourceId" was null or undefined when calling archiveRecreationResourceById().',
+      );
+    }
+
+    const queryParameters: any = {};
+
+    const headerParameters: runtime.HTTPHeaders = {};
+
+    if (this.configuration && this.configuration.accessToken) {
+      const token = this.configuration.accessToken;
+      const tokenString = await token('keycloak', []);
+
+      if (tokenString) {
+        headerParameters['Authorization'] = `Bearer ${tokenString}`;
+      }
+    }
+
+    let urlPath = `/api/recreation-resources/{rec_resource_id}/archive`;
+    urlPath = urlPath.replace(
+      `{${'rec_resource_id'}}`,
+      encodeURIComponent(String(requestParameters['recResourceId'])),
+    );
+
+    const response = await this.request(
+      {
+        path: urlPath,
+        method: 'PUT',
+        headers: headerParameters,
+        query: queryParameters,
+      },
+      initOverrides,
+    );
+
+    return new runtime.JSONApiResponse(response, (jsonValue) =>
+      ArchiveRecreationResourceById200ResponseFromJSON(jsonValue),
+    );
+  }
+
+  /**
+   * Archives a recreation resource. Changes the rec_status_code to AR.
+   * Archive recreation resource by ID
+   */
+  async archiveRecreationResourceById(
+    requestParameters: ArchiveRecreationResourceByIdRequest,
+    initOverrides?: RequestInit | runtime.InitOverrideFunction,
+  ): Promise<ArchiveRecreationResourceById200Response> {
+    const response = await this.archiveRecreationResourceByIdRaw(
+      requestParameters,
+      initOverrides,
+    );
+    return await response.value();
+  }
+
   /**
    * Uploads a PDF document to S3 and creates a database record
    * Create a new establishment order document
@@ -636,6 +794,158 @@ export class RecreationResourcesApi extends runtime.BaseAPI {
   }
 
   /**
+   * Creates recreation_map_feature and recreation_map_feature_geom rows with PND status, and seeds recreation_resource metadata for new requests when provided.
+   * Create map features from validated shapefile data
+   */
+  async createRecreationResourceMapFeaturesRaw(
+    requestParameters: CreateRecreationResourceMapFeaturesRequest,
+    initOverrides?: RequestInit | runtime.InitOverrideFunction,
+  ): Promise<runtime.ApiResponse<RecreationResourceGeospatialDto>> {
+    if (requestParameters['recResourceId'] == null) {
+      throw new runtime.RequiredError(
+        'recResourceId',
+        'Required parameter "recResourceId" was null or undefined when calling createRecreationResourceMapFeatures().',
+      );
+    }
+
+    if (requestParameters['createRecreationMapFeaturesDto'] == null) {
+      throw new runtime.RequiredError(
+        'createRecreationMapFeaturesDto',
+        'Required parameter "createRecreationMapFeaturesDto" was null or undefined when calling createRecreationResourceMapFeatures().',
+      );
+    }
+
+    const queryParameters: any = {};
+
+    const headerParameters: runtime.HTTPHeaders = {};
+
+    headerParameters['Content-Type'] = 'application/json';
+
+    if (this.configuration && this.configuration.accessToken) {
+      const token = this.configuration.accessToken;
+      const tokenString = await token('keycloak', []);
+
+      if (tokenString) {
+        headerParameters['Authorization'] = `Bearer ${tokenString}`;
+      }
+    }
+
+    let urlPath = `/api/v1/recreation-resources/{rec_resource_id}/geospatial/map-features`;
+    urlPath = urlPath.replace(
+      `{${'rec_resource_id'}}`,
+      encodeURIComponent(String(requestParameters['recResourceId'])),
+    );
+
+    const response = await this.request(
+      {
+        path: urlPath,
+        method: 'POST',
+        headers: headerParameters,
+        query: queryParameters,
+        body: CreateRecreationMapFeaturesDtoToJSON(
+          requestParameters['createRecreationMapFeaturesDto'],
+        ),
+      },
+      initOverrides,
+    );
+
+    return new runtime.JSONApiResponse(response, (jsonValue) =>
+      RecreationResourceGeospatialDtoFromJSON(jsonValue),
+    );
+  }
+
+  /**
+   * Creates recreation_map_feature and recreation_map_feature_geom rows with PND status, and seeds recreation_resource metadata for new requests when provided.
+   * Create map features from validated shapefile data
+   */
+  async createRecreationResourceMapFeatures(
+    requestParameters: CreateRecreationResourceMapFeaturesRequest,
+    initOverrides?: RequestInit | runtime.InitOverrideFunction,
+  ): Promise<RecreationResourceGeospatialDto> {
+    const response = await this.createRecreationResourceMapFeaturesRaw(
+      requestParameters,
+      initOverrides,
+    );
+    return await response.value();
+  }
+
+  /**
+   * Creates a staff-authored note and associates it with the recreation resource
+   * Create a note for a recreation resource
+   */
+  async createRecreationResourceNoteRaw(
+    requestParameters: CreateRecreationResourceNoteRequest,
+    initOverrides?: RequestInit | runtime.InitOverrideFunction,
+  ): Promise<runtime.ApiResponse<RecreationNoteDto>> {
+    if (requestParameters['recResourceId'] == null) {
+      throw new runtime.RequiredError(
+        'recResourceId',
+        'Required parameter "recResourceId" was null or undefined when calling createRecreationResourceNote().',
+      );
+    }
+
+    if (requestParameters['createRecreationNoteDto'] == null) {
+      throw new runtime.RequiredError(
+        'createRecreationNoteDto',
+        'Required parameter "createRecreationNoteDto" was null or undefined when calling createRecreationResourceNote().',
+      );
+    }
+
+    const queryParameters: any = {};
+
+    const headerParameters: runtime.HTTPHeaders = {};
+
+    headerParameters['Content-Type'] = 'application/json';
+
+    if (this.configuration && this.configuration.accessToken) {
+      const token = this.configuration.accessToken;
+      const tokenString = await token('keycloak', []);
+
+      if (tokenString) {
+        headerParameters['Authorization'] = `Bearer ${tokenString}`;
+      }
+    }
+
+    let urlPath = `/api/v1/recreation-resources/{rec_resource_id}/notes`;
+    urlPath = urlPath.replace(
+      `{${'rec_resource_id'}}`,
+      encodeURIComponent(String(requestParameters['recResourceId'])),
+    );
+
+    const response = await this.request(
+      {
+        path: urlPath,
+        method: 'POST',
+        headers: headerParameters,
+        query: queryParameters,
+        body: CreateRecreationNoteDtoToJSON(
+          requestParameters['createRecreationNoteDto'],
+        ),
+      },
+      initOverrides,
+    );
+
+    return new runtime.JSONApiResponse(response, (jsonValue) =>
+      RecreationNoteDtoFromJSON(jsonValue),
+    );
+  }
+
+  /**
+   * Creates a staff-authored note and associates it with the recreation resource
+   * Create a note for a recreation resource
+   */
+  async createRecreationResourceNote(
+    requestParameters: CreateRecreationResourceNoteRequest,
+    initOverrides?: RequestInit | runtime.InitOverrideFunction,
+  ): Promise<RecreationNoteDto> {
+    const response = await this.createRecreationResourceNoteRaw(
+      requestParameters,
+      initOverrides,
+    );
+    return await response.value();
+  }
+
+  /**
    * Create a new trail for a recreation resource
    */
   async createTrailRaw(
@@ -856,6 +1166,79 @@ export class RecreationResourcesApi extends runtime.BaseAPI {
   }
 
   /**
+   * Delete an Exhibit A document
+   */
+  async deleteExhibitADocRaw(
+    requestParameters: DeleteExhibitADocRequest,
+    initOverrides?: RequestInit | runtime.InitOverrideFunction,
+  ): Promise<runtime.ApiResponse<ExhibitADocDto>> {
+    if (requestParameters['recResourceId'] == null) {
+      throw new runtime.RequiredError(
+        'recResourceId',
+        'Required parameter "recResourceId" was null or undefined when calling deleteExhibitADoc().',
+      );
+    }
+
+    if (requestParameters['documentId'] == null) {
+      throw new runtime.RequiredError(
+        'documentId',
+        'Required parameter "documentId" was null or undefined when calling deleteExhibitADoc().',
+      );
+    }
+
+    const queryParameters: any = {};
+
+    const headerParameters: runtime.HTTPHeaders = {};
+
+    if (this.configuration && this.configuration.accessToken) {
+      const token = this.configuration.accessToken;
+      const tokenString = await token('keycloak', []);
+
+      if (tokenString) {
+        headerParameters['Authorization'] = `Bearer ${tokenString}`;
+      }
+    }
+
+    let urlPath = `/api/v1/recreation-resources/{rec_resource_id}/exhibit-a-docs/{document_id}`;
+    urlPath = urlPath.replace(
+      `{${'rec_resource_id'}}`,
+      encodeURIComponent(String(requestParameters['recResourceId'])),
+    );
+    urlPath = urlPath.replace(
+      `{${'document_id'}}`,
+      encodeURIComponent(String(requestParameters['documentId'])),
+    );
+
+    const response = await this.request(
+      {
+        path: urlPath,
+        method: 'DELETE',
+        headers: headerParameters,
+        query: queryParameters,
+      },
+      initOverrides,
+    );
+
+    return new runtime.JSONApiResponse(response, (jsonValue) =>
+      ExhibitADocDtoFromJSON(jsonValue),
+    );
+  }
+
+  /**
+   * Delete an Exhibit A document
+   */
+  async deleteExhibitADoc(
+    requestParameters: DeleteExhibitADocRequest,
+    initOverrides?: RequestInit | runtime.InitOverrideFunction,
+  ): Promise<ExhibitADocDto> {
+    const response = await this.deleteExhibitADocRaw(
+      requestParameters,
+      initOverrides,
+    );
+    return await response.value();
+  }
+
+  /**
    * Delete an image Resource
    */
   async deleteImageResourceRaw(
@@ -1004,6 +1387,81 @@ export class RecreationResourcesApi extends runtime.BaseAPI {
   }
 
   /**
+   * Removes a staff-authored note. The previous row is retained in the note history table. Notes imported from FTA cannot be removed, and only the note author or a super admin may remove one
+   * Delete a note for a recreation resource
+   */
+  async deleteRecreationResourceNoteRaw(
+    requestParameters: DeleteRecreationResourceNoteRequest,
+    initOverrides?: RequestInit | runtime.InitOverrideFunction,
+  ): Promise<runtime.ApiResponse<RecreationNoteDto>> {
+    if (requestParameters['recResourceId'] == null) {
+      throw new runtime.RequiredError(
+        'recResourceId',
+        'Required parameter "recResourceId" was null or undefined when calling deleteRecreationResourceNote().',
+      );
+    }
+
+    if (requestParameters['noteId'] == null) {
+      throw new runtime.RequiredError(
+        'noteId',
+        'Required parameter "noteId" was null or undefined when calling deleteRecreationResourceNote().',
+      );
+    }
+
+    const queryParameters: any = {};
+
+    const headerParameters: runtime.HTTPHeaders = {};
+
+    if (this.configuration && this.configuration.accessToken) {
+      const token = this.configuration.accessToken;
+      const tokenString = await token('keycloak', []);
+
+      if (tokenString) {
+        headerParameters['Authorization'] = `Bearer ${tokenString}`;
+      }
+    }
+
+    let urlPath = `/api/v1/recreation-resources/{rec_resource_id}/notes/{note_id}`;
+    urlPath = urlPath.replace(
+      `{${'rec_resource_id'}}`,
+      encodeURIComponent(String(requestParameters['recResourceId'])),
+    );
+    urlPath = urlPath.replace(
+      `{${'note_id'}}`,
+      encodeURIComponent(String(requestParameters['noteId'])),
+    );
+
+    const response = await this.request(
+      {
+        path: urlPath,
+        method: 'DELETE',
+        headers: headerParameters,
+        query: queryParameters,
+      },
+      initOverrides,
+    );
+
+    return new runtime.JSONApiResponse(response, (jsonValue) =>
+      RecreationNoteDtoFromJSON(jsonValue),
+    );
+  }
+
+  /**
+   * Removes a staff-authored note. The previous row is retained in the note history table. Notes imported from FTA cannot be removed, and only the note author or a super admin may remove one
+   * Delete a note for a recreation resource
+   */
+  async deleteRecreationResourceNote(
+    requestParameters: DeleteRecreationResourceNoteRequest,
+    initOverrides?: RequestInit | runtime.InitOverrideFunction,
+  ): Promise<RecreationNoteDto> {
+    const response = await this.deleteRecreationResourceNoteRaw(
+      requestParameters,
+      initOverrides,
+    );
+    return await response.value();
+  }
+
+  /**
    * Delete a trail
    */
   async deleteTrailRaw(
@@ -1097,6 +1555,10 @@ export class RecreationResourcesApi extends runtime.BaseAPI {
 
     if (requestParameters['resourceType'] != null) {
       queryParameters['resourceType'] = requestParameters['resourceType'];
+    }
+
+    if (requestParameters['includeArchived'] != null) {
+      queryParameters['includeArchived'] = requestParameters['includeArchived'];
     }
 
     const headerParameters: runtime.HTTPHeaders = {};
@@ -1210,6 +1672,80 @@ export class RecreationResourcesApi extends runtime.BaseAPI {
     initOverrides?: RequestInit | runtime.InitOverrideFunction,
   ): Promise<RecreationResourceDocDto> {
     const response = await this.finalizeDocUploadRaw(
+      requestParameters,
+      initOverrides,
+    );
+    return await response.value();
+  }
+
+  /**
+   * Finalize Exhibit A document upload and create database record
+   */
+  async finalizeExhibitAUploadRaw(
+    requestParameters: FinalizeExhibitAUploadRequest,
+    initOverrides?: RequestInit | runtime.InitOverrideFunction,
+  ): Promise<runtime.ApiResponse<ExhibitADocDto>> {
+    if (requestParameters['recResourceId'] == null) {
+      throw new runtime.RequiredError(
+        'recResourceId',
+        'Required parameter "recResourceId" was null or undefined when calling finalizeExhibitAUpload().',
+      );
+    }
+
+    if (requestParameters['finalizeExhibitAUploadRequestDto'] == null) {
+      throw new runtime.RequiredError(
+        'finalizeExhibitAUploadRequestDto',
+        'Required parameter "finalizeExhibitAUploadRequestDto" was null or undefined when calling finalizeExhibitAUpload().',
+      );
+    }
+
+    const queryParameters: any = {};
+
+    const headerParameters: runtime.HTTPHeaders = {};
+
+    headerParameters['Content-Type'] = 'application/json';
+
+    if (this.configuration && this.configuration.accessToken) {
+      const token = this.configuration.accessToken;
+      const tokenString = await token('keycloak', []);
+
+      if (tokenString) {
+        headerParameters['Authorization'] = `Bearer ${tokenString}`;
+      }
+    }
+
+    let urlPath = `/api/v1/recreation-resources/{rec_resource_id}/exhibit-a-docs/finalize`;
+    urlPath = urlPath.replace(
+      `{${'rec_resource_id'}}`,
+      encodeURIComponent(String(requestParameters['recResourceId'])),
+    );
+
+    const response = await this.request(
+      {
+        path: urlPath,
+        method: 'POST',
+        headers: headerParameters,
+        query: queryParameters,
+        body: FinalizeExhibitAUploadRequestDtoToJSON(
+          requestParameters['finalizeExhibitAUploadRequestDto'],
+        ),
+      },
+      initOverrides,
+    );
+
+    return new runtime.JSONApiResponse(response, (jsonValue) =>
+      ExhibitADocDtoFromJSON(jsonValue),
+    );
+  }
+
+  /**
+   * Finalize Exhibit A document upload and create database record
+   */
+  async finalizeExhibitAUpload(
+    requestParameters: FinalizeExhibitAUploadRequest,
+    initOverrides?: RequestInit | runtime.InitOverrideFunction,
+  ): Promise<ExhibitADocDto> {
+    const response = await this.finalizeExhibitAUploadRaw(
       requestParameters,
       initOverrides,
     );
@@ -1491,6 +2027,68 @@ export class RecreationResourcesApi extends runtime.BaseAPI {
   }
 
   /**
+   * Get all Exhibit A documents for a recreation resource
+   */
+  async getAllExhibitADocsRaw(
+    requestParameters: GetAllExhibitADocsRequest,
+    initOverrides?: RequestInit | runtime.InitOverrideFunction,
+  ): Promise<runtime.ApiResponse<Array<ExhibitADocDto>>> {
+    if (requestParameters['recResourceId'] == null) {
+      throw new runtime.RequiredError(
+        'recResourceId',
+        'Required parameter "recResourceId" was null or undefined when calling getAllExhibitADocs().',
+      );
+    }
+
+    const queryParameters: any = {};
+
+    const headerParameters: runtime.HTTPHeaders = {};
+
+    if (this.configuration && this.configuration.accessToken) {
+      const token = this.configuration.accessToken;
+      const tokenString = await token('keycloak', []);
+
+      if (tokenString) {
+        headerParameters['Authorization'] = `Bearer ${tokenString}`;
+      }
+    }
+
+    let urlPath = `/api/v1/recreation-resources/{rec_resource_id}/exhibit-a-docs`;
+    urlPath = urlPath.replace(
+      `{${'rec_resource_id'}}`,
+      encodeURIComponent(String(requestParameters['recResourceId'])),
+    );
+
+    const response = await this.request(
+      {
+        path: urlPath,
+        method: 'GET',
+        headers: headerParameters,
+        query: queryParameters,
+      },
+      initOverrides,
+    );
+
+    return new runtime.JSONApiResponse(response, (jsonValue) =>
+      jsonValue.map(ExhibitADocDtoFromJSON),
+    );
+  }
+
+  /**
+   * Get all Exhibit A documents for a recreation resource
+   */
+  async getAllExhibitADocs(
+    requestParameters: GetAllExhibitADocsRequest,
+    initOverrides?: RequestInit | runtime.InitOverrideFunction,
+  ): Promise<Array<ExhibitADocDto>> {
+    const response = await this.getAllExhibitADocsRaw(
+      requestParameters,
+      initOverrides,
+    );
+    return await response.value();
+  }
+
+  /**
    * Returns a time-limited presigned URL for downloading the consent form PDF associated with an image.
    * Get presigned URL for consent form download
    */
@@ -1704,6 +2302,10 @@ export class RecreationResourcesApi extends runtime.BaseAPI {
       queryParameters['resourceType'] = requestParameters['resourceType'];
     }
 
+    if (requestParameters['includeArchived'] != null) {
+      queryParameters['includeArchived'] = requestParameters['includeArchived'];
+    }
+
     if (requestParameters['limit'] != null) {
       queryParameters['limit'] = requestParameters['limit'];
     }
@@ -1876,7 +2478,115 @@ export class RecreationResourcesApi extends runtime.BaseAPI {
   }
 
   /**
-   * Retrieve all available values for a given option type. Valid types: activities, accessibleActivities, access, sub-access, maintenance, resourceType, feeType, featureCode, recreationStatus, structure, controlAccessCode, riskRatingCode, district, photographerType, closestCommunity, recStatusCode
+   * Get spatial submissions for a recreation resource
+   */
+  async getMapFeatureRequestsByRecResourceIdRaw(
+    requestParameters: GetMapFeatureRequestsByRecResourceIdRequest,
+    initOverrides?: RequestInit | runtime.InitOverrideFunction,
+  ): Promise<runtime.ApiResponse<PendingMapFeatureRequestsResponseDto>> {
+    if (requestParameters['recResourceId'] == null) {
+      throw new runtime.RequiredError(
+        'recResourceId',
+        'Required parameter "recResourceId" was null or undefined when calling getMapFeatureRequestsByRecResourceId().',
+      );
+    }
+
+    const queryParameters: any = {};
+
+    const headerParameters: runtime.HTTPHeaders = {};
+
+    if (this.configuration && this.configuration.accessToken) {
+      const token = this.configuration.accessToken;
+      const tokenString = await token('keycloak', []);
+
+      if (tokenString) {
+        headerParameters['Authorization'] = `Bearer ${tokenString}`;
+      }
+    }
+
+    let urlPath = `/api/recreation-resources/{rec_resource_id}/spatial-submissions`;
+    urlPath = urlPath.replace(
+      `{${'rec_resource_id'}}`,
+      encodeURIComponent(String(requestParameters['recResourceId'])),
+    );
+
+    const response = await this.request(
+      {
+        path: urlPath,
+        method: 'GET',
+        headers: headerParameters,
+        query: queryParameters,
+      },
+      initOverrides,
+    );
+
+    return new runtime.JSONApiResponse(response, (jsonValue) =>
+      PendingMapFeatureRequestsResponseDtoFromJSON(jsonValue),
+    );
+  }
+
+  /**
+   * Get spatial submissions for a recreation resource
+   */
+  async getMapFeatureRequestsByRecResourceId(
+    requestParameters: GetMapFeatureRequestsByRecResourceIdRequest,
+    initOverrides?: RequestInit | runtime.InitOverrideFunction,
+  ): Promise<PendingMapFeatureRequestsResponseDto> {
+    const response = await this.getMapFeatureRequestsByRecResourceIdRaw(
+      requestParameters,
+      initOverrides,
+    );
+    return await response.value();
+  }
+
+  /**
+   * Get next recreation resource identifier
+   */
+  async getNextRecResourceIdRaw(
+    initOverrides?: RequestInit | runtime.InitOverrideFunction,
+  ): Promise<runtime.ApiResponse<NextRecResourceIdDto>> {
+    const queryParameters: any = {};
+
+    const headerParameters: runtime.HTTPHeaders = {};
+
+    if (this.configuration && this.configuration.accessToken) {
+      const token = this.configuration.accessToken;
+      const tokenString = await token('keycloak', []);
+
+      if (tokenString) {
+        headerParameters['Authorization'] = `Bearer ${tokenString}`;
+      }
+    }
+
+    let urlPath = `/api/recreation-resources/next-rec-resource-id`;
+
+    const response = await this.request(
+      {
+        path: urlPath,
+        method: 'GET',
+        headers: headerParameters,
+        query: queryParameters,
+      },
+      initOverrides,
+    );
+
+    return new runtime.JSONApiResponse(response, (jsonValue) =>
+      NextRecResourceIdDtoFromJSON(jsonValue),
+    );
+  }
+
+  /**
+   * Get next recreation resource identifier
+   */
+  async getNextRecResourceId(
+    initOverrides?: RequestInit | runtime.InitOverrideFunction,
+  ): Promise<NextRecResourceIdDto> {
+    const response = await this.getNextRecResourceIdRaw(initOverrides);
+    return await response.value();
+  }
+
+  /**
+   * Retrieve all available values for a given option type. Valid types: activities, accessibleActivities, access, sub-access, maintenance, resourceType, feeType, featureCode, recreationStatus, structure, controlAccessCode, riskRatingCode, district, naturalDistrict, photographerType, closestCommunity, recStatusCode, recreationUserDays
    * List all options for a type
    */
   async getOptionsByTypeRaw(
@@ -1925,7 +2635,7 @@ export class RecreationResourcesApi extends runtime.BaseAPI {
   }
 
   /**
-   * Retrieve all available values for a given option type. Valid types: activities, accessibleActivities, access, sub-access, maintenance, resourceType, feeType, featureCode, recreationStatus, structure, controlAccessCode, riskRatingCode, district, photographerType, closestCommunity, recStatusCode
+   * Retrieve all available values for a given option type. Valid types: activities, accessibleActivities, access, sub-access, maintenance, resourceType, feeType, featureCode, recreationStatus, structure, controlAccessCode, riskRatingCode, district, naturalDistrict, photographerType, closestCommunity, recStatusCode, recreationUserDays
    * List all options for a type
    */
   async getOptionsByType(
@@ -2001,6 +2711,111 @@ export class RecreationResourcesApi extends runtime.BaseAPI {
       initOverrides,
     );
     return await response.value();
+  }
+
+  /**
+   * Get pending map feature requests
+   */
+  async getPendingMapFeatureRequestsRaw(
+    initOverrides?: RequestInit | runtime.InitOverrideFunction,
+  ): Promise<runtime.ApiResponse<PendingMapFeatureRequestsResponseDto>> {
+    const queryParameters: any = {};
+
+    const headerParameters: runtime.HTTPHeaders = {};
+
+    if (this.configuration && this.configuration.accessToken) {
+      const token = this.configuration.accessToken;
+      const tokenString = await token('keycloak', []);
+
+      if (tokenString) {
+        headerParameters['Authorization'] = `Bearer ${tokenString}`;
+      }
+    }
+
+    let urlPath = `/api/recreation-resources/pending-requests`;
+
+    const response = await this.request(
+      {
+        path: urlPath,
+        method: 'GET',
+        headers: headerParameters,
+        query: queryParameters,
+      },
+      initOverrides,
+    );
+
+    return new runtime.JSONApiResponse(response, (jsonValue) =>
+      PendingMapFeatureRequestsResponseDtoFromJSON(jsonValue),
+    );
+  }
+
+  /**
+   * Get pending map feature requests
+   */
+  async getPendingMapFeatureRequests(
+    initOverrides?: RequestInit | runtime.InitOverrideFunction,
+  ): Promise<PendingMapFeatureRequestsResponseDto> {
+    const response = await this.getPendingMapFeatureRequestsRaw(initOverrides);
+    return await response.value();
+  }
+
+  /**
+   * Get adjudication report PDF for a pending request
+   */
+  async getPendingRequestAdjudicationReportRaw(
+    requestParameters: GetPendingRequestAdjudicationReportRequest,
+    initOverrides?: RequestInit | runtime.InitOverrideFunction,
+  ): Promise<runtime.ApiResponse<void>> {
+    if (requestParameters['applicationGuid'] == null) {
+      throw new runtime.RequiredError(
+        'applicationGuid',
+        'Required parameter "applicationGuid" was null or undefined when calling getPendingRequestAdjudicationReport().',
+      );
+    }
+
+    const queryParameters: any = {};
+
+    const headerParameters: runtime.HTTPHeaders = {};
+
+    if (this.configuration && this.configuration.accessToken) {
+      const token = this.configuration.accessToken;
+      const tokenString = await token('keycloak', []);
+
+      if (tokenString) {
+        headerParameters['Authorization'] = `Bearer ${tokenString}`;
+      }
+    }
+
+    let urlPath = `/api/recreation-resources/pending-requests/{application_guid}/adjudication-report`;
+    urlPath = urlPath.replace(
+      `{${'application_guid'}}`,
+      encodeURIComponent(String(requestParameters['applicationGuid'])),
+    );
+
+    const response = await this.request(
+      {
+        path: urlPath,
+        method: 'GET',
+        headers: headerParameters,
+        query: queryParameters,
+      },
+      initOverrides,
+    );
+
+    return new runtime.VoidApiResponse(response);
+  }
+
+  /**
+   * Get adjudication report PDF for a pending request
+   */
+  async getPendingRequestAdjudicationReport(
+    requestParameters: GetPendingRequestAdjudicationReportRequest,
+    initOverrides?: RequestInit | runtime.InitOverrideFunction,
+  ): Promise<void> {
+    await this.getPendingRequestAdjudicationReportRaw(
+      requestParameters,
+      initOverrides,
+    );
   }
 
   /**
@@ -2258,6 +3073,70 @@ export class RecreationResourcesApi extends runtime.BaseAPI {
   }
 
   /**
+   * Returns the notes and references for the recreation resource, newest first
+   * Get all notes for a recreation resource
+   */
+  async getRecreationResourceNotesRaw(
+    requestParameters: GetRecreationResourceNotesRequest,
+    initOverrides?: RequestInit | runtime.InitOverrideFunction,
+  ): Promise<runtime.ApiResponse<Array<RecreationNoteDto>>> {
+    if (requestParameters['recResourceId'] == null) {
+      throw new runtime.RequiredError(
+        'recResourceId',
+        'Required parameter "recResourceId" was null or undefined when calling getRecreationResourceNotes().',
+      );
+    }
+
+    const queryParameters: any = {};
+
+    const headerParameters: runtime.HTTPHeaders = {};
+
+    if (this.configuration && this.configuration.accessToken) {
+      const token = this.configuration.accessToken;
+      const tokenString = await token('keycloak', []);
+
+      if (tokenString) {
+        headerParameters['Authorization'] = `Bearer ${tokenString}`;
+      }
+    }
+
+    let urlPath = `/api/v1/recreation-resources/{rec_resource_id}/notes`;
+    urlPath = urlPath.replace(
+      `{${'rec_resource_id'}}`,
+      encodeURIComponent(String(requestParameters['recResourceId'])),
+    );
+
+    const response = await this.request(
+      {
+        path: urlPath,
+        method: 'GET',
+        headers: headerParameters,
+        query: queryParameters,
+      },
+      initOverrides,
+    );
+
+    return new runtime.JSONApiResponse(response, (jsonValue) =>
+      jsonValue.map(RecreationNoteDtoFromJSON),
+    );
+  }
+
+  /**
+   * Returns the notes and references for the recreation resource, newest first
+   * Get all notes for a recreation resource
+   */
+  async getRecreationResourceNotes(
+    requestParameters: GetRecreationResourceNotesRequest,
+    initOverrides?: RequestInit | runtime.InitOverrideFunction,
+  ): Promise<Array<RecreationNoteDto>> {
+    const response = await this.getRecreationResourceNotesRaw(
+      requestParameters,
+      initOverrides,
+    );
+    return await response.value();
+  }
+
+  /**
    * Returns reservation data for a recreation resource
    * Get reservation data for a recreation resource
    */
@@ -2377,6 +3256,68 @@ export class RecreationResourcesApi extends runtime.BaseAPI {
     initOverrides?: RequestInit | runtime.InitOverrideFunction,
   ): Promise<SuggestionsResponseDto> {
     const response = await this.getRecreationResourceSuggestionsRaw(
+      requestParameters,
+      initOverrides,
+    );
+    return await response.value();
+  }
+
+  /**
+   * Find recreation resource summary by ID
+   */
+  async getRecreationResourceSummaryByIdRaw(
+    requestParameters: GetRecreationResourceSummaryByIdRequest,
+    initOverrides?: RequestInit | runtime.InitOverrideFunction,
+  ): Promise<runtime.ApiResponse<RecreationResourceDetailDto>> {
+    if (requestParameters['recResourceId'] == null) {
+      throw new runtime.RequiredError(
+        'recResourceId',
+        'Required parameter "recResourceId" was null or undefined when calling getRecreationResourceSummaryById().',
+      );
+    }
+
+    const queryParameters: any = {};
+
+    const headerParameters: runtime.HTTPHeaders = {};
+
+    if (this.configuration && this.configuration.accessToken) {
+      const token = this.configuration.accessToken;
+      const tokenString = await token('keycloak', []);
+
+      if (tokenString) {
+        headerParameters['Authorization'] = `Bearer ${tokenString}`;
+      }
+    }
+
+    let urlPath = `/api/recreation-resources/{rec_resource_id}/summary`;
+    urlPath = urlPath.replace(
+      `{${'rec_resource_id'}}`,
+      encodeURIComponent(String(requestParameters['recResourceId'])),
+    );
+
+    const response = await this.request(
+      {
+        path: urlPath,
+        method: 'GET',
+        headers: headerParameters,
+        query: queryParameters,
+      },
+      initOverrides,
+    );
+
+    return new runtime.JSONApiResponse(response, (jsonValue) =>
+      RecreationResourceDetailDtoFromJSON(jsonValue),
+    );
+  }
+
+  /**
+   * Find recreation resource summary by ID
+   */
+  async getRecreationResourceSummaryById(
+    requestParameters: GetRecreationResourceSummaryByIdRequest,
+    initOverrides?: RequestInit | runtime.InitOverrideFunction,
+  ): Promise<RecreationResourceDetailDto> {
+    const response = await this.getRecreationResourceSummaryByIdRaw(
       requestParameters,
       initOverrides,
     );
@@ -2521,6 +3462,91 @@ export class RecreationResourcesApi extends runtime.BaseAPI {
   }
 
   /**
+   * Request presigned URL for direct S3 Exhibit A document upload
+   */
+  async presignExhibitAUploadRaw(
+    requestParameters: PresignExhibitAUploadRequest,
+    initOverrides?: RequestInit | runtime.InitOverrideFunction,
+  ): Promise<runtime.ApiResponse<PresignExhibitAUploadResponseDto>> {
+    if (requestParameters['recResourceId'] == null) {
+      throw new runtime.RequiredError(
+        'recResourceId',
+        'Required parameter "recResourceId" was null or undefined when calling presignExhibitAUpload().',
+      );
+    }
+
+    if (requestParameters['fileName'] == null) {
+      throw new runtime.RequiredError(
+        'fileName',
+        'Required parameter "fileName" was null or undefined when calling presignExhibitAUpload().',
+      );
+    }
+
+    if (requestParameters['applicationGuid'] == null) {
+      throw new runtime.RequiredError(
+        'applicationGuid',
+        'Required parameter "applicationGuid" was null or undefined when calling presignExhibitAUpload().',
+      );
+    }
+
+    const queryParameters: any = {};
+
+    if (requestParameters['fileName'] != null) {
+      queryParameters['fileName'] = requestParameters['fileName'];
+    }
+
+    if (requestParameters['applicationGuid'] != null) {
+      queryParameters['application_guid'] =
+        requestParameters['applicationGuid'];
+    }
+
+    const headerParameters: runtime.HTTPHeaders = {};
+
+    if (this.configuration && this.configuration.accessToken) {
+      const token = this.configuration.accessToken;
+      const tokenString = await token('keycloak', []);
+
+      if (tokenString) {
+        headerParameters['Authorization'] = `Bearer ${tokenString}`;
+      }
+    }
+
+    let urlPath = `/api/v1/recreation-resources/{rec_resource_id}/exhibit-a-docs/presign`;
+    urlPath = urlPath.replace(
+      `{${'rec_resource_id'}}`,
+      encodeURIComponent(String(requestParameters['recResourceId'])),
+    );
+
+    const response = await this.request(
+      {
+        path: urlPath,
+        method: 'POST',
+        headers: headerParameters,
+        query: queryParameters,
+      },
+      initOverrides,
+    );
+
+    return new runtime.JSONApiResponse(response, (jsonValue) =>
+      PresignExhibitAUploadResponseDtoFromJSON(jsonValue),
+    );
+  }
+
+  /**
+   * Request presigned URL for direct S3 Exhibit A document upload
+   */
+  async presignExhibitAUpload(
+    requestParameters: PresignExhibitAUploadRequest,
+    initOverrides?: RequestInit | runtime.InitOverrideFunction,
+  ): Promise<PresignExhibitAUploadResponseDto> {
+    const response = await this.presignExhibitAUploadRaw(
+      requestParameters,
+      initOverrides,
+    );
+    return await response.value();
+  }
+
+  /**
    * Allocates an image ID and returns 4 presigned PUT URLs for uploading WebP variants directly to S3. Variants should be generated client-side.
    * Request presigned URLs for direct S3 image variant upload
    */
@@ -2657,6 +3683,11 @@ export class RecreationResourcesApi extends runtime.BaseAPI {
 
     if (requestParameters['established'] != null) {
       queryParameters['established'] = requestParameters['established'];
+    }
+
+    if (requestParameters['displayOnPublicSite'] != null) {
+      queryParameters['display_on_public_site'] =
+        requestParameters['displayOnPublicSite'];
     }
 
     if (requestParameters['publicAccessStatus'] != null) {
@@ -3141,7 +4172,7 @@ export class RecreationResourcesApi extends runtime.BaseAPI {
       }
     }
 
-    let urlPath = `/api/v1/recreation-resources/{rec_resource_id}/geospatial`;
+    let urlPath = `/api/v1/recreation-resources/{rec_resource_id}/geospatial/map-features`;
     urlPath = urlPath.replace(
       `{${'rec_resource_id'}}`,
       encodeURIComponent(String(requestParameters['recResourceId'])),
@@ -3174,6 +4205,93 @@ export class RecreationResourcesApi extends runtime.BaseAPI {
     initOverrides?: RequestInit | runtime.InitOverrideFunction,
   ): Promise<RecreationResourceGeospatialDto> {
     const response = await this.updateRecreationResourceGeospatialRaw(
+      requestParameters,
+      initOverrides,
+    );
+    return await response.value();
+  }
+
+  /**
+   * Updates a staff-authored note. Notes imported from FTA are read-only, and only the note author or a super admin may change one
+   * Update a note for a recreation resource
+   */
+  async updateRecreationResourceNoteRaw(
+    requestParameters: UpdateRecreationResourceNoteRequest,
+    initOverrides?: RequestInit | runtime.InitOverrideFunction,
+  ): Promise<runtime.ApiResponse<RecreationNoteDto>> {
+    if (requestParameters['recResourceId'] == null) {
+      throw new runtime.RequiredError(
+        'recResourceId',
+        'Required parameter "recResourceId" was null or undefined when calling updateRecreationResourceNote().',
+      );
+    }
+
+    if (requestParameters['noteId'] == null) {
+      throw new runtime.RequiredError(
+        'noteId',
+        'Required parameter "noteId" was null or undefined when calling updateRecreationResourceNote().',
+      );
+    }
+
+    if (requestParameters['updateRecreationNoteDto'] == null) {
+      throw new runtime.RequiredError(
+        'updateRecreationNoteDto',
+        'Required parameter "updateRecreationNoteDto" was null or undefined when calling updateRecreationResourceNote().',
+      );
+    }
+
+    const queryParameters: any = {};
+
+    const headerParameters: runtime.HTTPHeaders = {};
+
+    headerParameters['Content-Type'] = 'application/json';
+
+    if (this.configuration && this.configuration.accessToken) {
+      const token = this.configuration.accessToken;
+      const tokenString = await token('keycloak', []);
+
+      if (tokenString) {
+        headerParameters['Authorization'] = `Bearer ${tokenString}`;
+      }
+    }
+
+    let urlPath = `/api/v1/recreation-resources/{rec_resource_id}/notes/{note_id}`;
+    urlPath = urlPath.replace(
+      `{${'rec_resource_id'}}`,
+      encodeURIComponent(String(requestParameters['recResourceId'])),
+    );
+    urlPath = urlPath.replace(
+      `{${'note_id'}}`,
+      encodeURIComponent(String(requestParameters['noteId'])),
+    );
+
+    const response = await this.request(
+      {
+        path: urlPath,
+        method: 'PUT',
+        headers: headerParameters,
+        query: queryParameters,
+        body: UpdateRecreationNoteDtoToJSON(
+          requestParameters['updateRecreationNoteDto'],
+        ),
+      },
+      initOverrides,
+    );
+
+    return new runtime.JSONApiResponse(response, (jsonValue) =>
+      RecreationNoteDtoFromJSON(jsonValue),
+    );
+  }
+
+  /**
+   * Updates a staff-authored note. Notes imported from FTA are read-only, and only the note author or a super admin may change one
+   * Update a note for a recreation resource
+   */
+  async updateRecreationResourceNote(
+    requestParameters: UpdateRecreationResourceNoteRequest,
+    initOverrides?: RequestInit | runtime.InitOverrideFunction,
+  ): Promise<RecreationNoteDto> {
+    const response = await this.updateRecreationResourceNoteRaw(
       requestParameters,
       initOverrides,
     );
@@ -3345,21 +4463,14 @@ export class RecreationResourcesApi extends runtime.BaseAPI {
  */
 export const DownloadExportCsvDatasetEnum = {
   FileDetails: 'file-details',
-  FileDetailsFta: 'file-details-fta',
   FeeList: 'fee-list',
-  FeeListFta: 'fee-list-fta',
-  AgreementList: 'agreement-list',
-  AgreementListFta: 'agreement-list-fta',
   CampsiteList: 'campsite-list',
-  CampsiteListFta: 'campsite-list-fta',
-  ObjectiveListFta: 'objective-list-fta',
-  StructureListFta: 'structure-list-fta',
+  ObjectiveList: 'objective-list',
+  AssetList: 'asset-list',
   AccessList: 'access-list',
-  AccessListFta: 'access-list-fta',
   ActivitiesList: 'activities-list',
-  ActivitiesListFta: 'activities-list-fta',
-  SiteInspectionFta: 'site-inspection-fta',
-  ClosureListFta: 'closure-list-fta',
+  AssetRepairList: 'asset-repair-list',
+  PartnersList: 'partners-list',
 } as const;
 export type DownloadExportCsvDatasetEnum =
   (typeof DownloadExportCsvDatasetEnum)[keyof typeof DownloadExportCsvDatasetEnum];
@@ -3368,21 +4479,14 @@ export type DownloadExportCsvDatasetEnum =
  */
 export const GetExportPreviewDatasetEnum = {
   FileDetails: 'file-details',
-  FileDetailsFta: 'file-details-fta',
   FeeList: 'fee-list',
-  FeeListFta: 'fee-list-fta',
-  AgreementList: 'agreement-list',
-  AgreementListFta: 'agreement-list-fta',
   CampsiteList: 'campsite-list',
-  CampsiteListFta: 'campsite-list-fta',
-  ObjectiveListFta: 'objective-list-fta',
-  StructureListFta: 'structure-list-fta',
+  ObjectiveList: 'objective-list',
+  AssetList: 'asset-list',
   AccessList: 'access-list',
-  AccessListFta: 'access-list-fta',
   ActivitiesList: 'activities-list',
-  ActivitiesListFta: 'activities-list-fta',
-  SiteInspectionFta: 'site-inspection-fta',
-  ClosureListFta: 'closure-list-fta',
+  AssetRepairList: 'asset-repair-list',
+  PartnersList: 'partners-list',
 } as const;
 export type GetExportPreviewDatasetEnum =
   (typeof GetExportPreviewDatasetEnum)[keyof typeof GetExportPreviewDatasetEnum];
@@ -3403,9 +4507,11 @@ export const GetOptionsByTypeTypeEnum = {
   ControlAccessCode: 'controlAccessCode',
   RiskRatingCode: 'riskRatingCode',
   District: 'district',
+  NaturalDistrict: 'naturalDistrict',
   PhotographerType: 'photographerType',
   ClosestCommunity: 'closestCommunity',
   RecStatusCode: 'recStatusCode',
+  RecreationUserDays: 'recreationUserDays',
 } as const;
 export type GetOptionsByTypeTypeEnum =
   (typeof GetOptionsByTypeTypeEnum)[keyof typeof GetOptionsByTypeTypeEnum];
@@ -3426,9 +4532,11 @@ export const GetOptionsByTypesTypesEnum = {
   ControlAccessCode: 'controlAccessCode',
   RiskRatingCode: 'riskRatingCode',
   District: 'district',
+  NaturalDistrict: 'naturalDistrict',
   PhotographerType: 'photographerType',
   ClosestCommunity: 'closestCommunity',
   RecStatusCode: 'recStatusCode',
+  RecreationUserDays: 'recreationUserDays',
 } as const;
 export type GetOptionsByTypesTypesEnum =
   (typeof GetOptionsByTypesTypesEnum)[keyof typeof GetOptionsByTypesTypesEnum];

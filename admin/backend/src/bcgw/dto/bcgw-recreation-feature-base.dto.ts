@@ -6,10 +6,11 @@ import {
 
 /**
  * Properties shared identically by BCGW recreation line and polygon features.
- * Feature-specific properties (geometry-dependent measurements, district
- * fields, examples that differ between lines and polygons, etc.) are declared
- * on the concrete {@link BcgwRecreationLinesDto} / {@link BcgwRecreationPolygonsDto}
- * subclasses.
+ * Feature-specific properties (geometry-dependent measurements, examples that
+ * differ between lines and polygons, etc.) are declared on the concrete
+ * {@link BcgwRecreationLinesDto} / {@link BcgwRecreationPolygonsDto} subclasses.
+ *
+ * The four district fields live here so the two layers cannot drift apart again.
  */
 export class BcgwRecreationFeatureBaseDto {
   @ApiProperty(
@@ -26,7 +27,7 @@ export class BcgwRecreationFeatureBaseDto {
       'KELOWNA',
     ),
   )
-  site_location: string | null;
+  closest_community: string | null;
 
   @ApiProperty({
     description:
@@ -66,7 +67,7 @@ export class BcgwRecreationFeatureBaseDto {
     enum: ['Y', 'N'],
     nullable: true,
   })
-  recreation_view_ind: string | null;
+  display_on_public_site_ind: string | null;
 
   @ApiProperty({
     description: 'The total number of campsites.',
@@ -85,9 +86,41 @@ export class BcgwRecreationFeatureBaseDto {
   @ApiProperty({
     type: String,
     description:
-      'The current status of the recreation tenure, e.g., AR (archived), HI (issued), PI (pending issuance).',
+      'The current status of the recreation resource, e.g., AR (archived), HI (issued), PI (pending issuance).',
     example: 'HI',
     nullable: true,
   })
-  file_status_code: string | null;
+  rec_status_code: string | null;
+
+  @ApiProperty(
+    nullableStringProperty(
+      'The code of the recreation district the feature belongs to, e.g., RDCO.',
+      'RDCO',
+    ),
+  )
+  recreation_district_code: string | null;
+
+  @ApiProperty(
+    nullableStringProperty(
+      'The name of the recreation district the feature belongs to. Corresponds to recreation_district_code.',
+      'Columbia-Shuswap',
+    ),
+  )
+  recreation_district_name: string | null;
+
+  @ApiProperty(
+    nullableStringProperty(
+      'The code of the natural resource district associated with this feature.',
+      'DCC',
+    ),
+  )
+  district_code: string | null;
+
+  @ApiProperty(
+    nullableStringProperty(
+      'The name of the natural resource district associated with this feature. Corresponds to district_code.',
+      'Cariboo-Chilcotin Natural Resource District',
+    ),
+  )
+  district_name: string | null;
 }

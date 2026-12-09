@@ -6,9 +6,11 @@ import { BreadcrumbItem } from '@shared/components/breadcrumbs';
 import { RoleRouteGuard } from '@/components/auth';
 import { ROLES } from '@/hooks/useAuthorizations';
 import { ROUTE_PATHS } from '@/constants/routes';
+import { recResourceAssetsLoader } from '@/services/loaders/recResourceAssetsLoader';
 
 export const Route = createFileRoute('/rec-resource/$id/assets/')({
   component: RecResourceAssetsPageRoute,
+  loader: recResourceAssetsLoader,
   beforeLoad: ({ params, context }) => {
     const parentBeforeLoad = ParentRoute.options.beforeLoad?.({
       params,
@@ -35,8 +37,7 @@ function RecResourceAssetsPageRoute() {
 
   return (
     <RoleRouteGuard
-      requireAll={[ROLES.DEVELOPER]}
-      requireAny={[ROLES.VIEWER, ROLES.ADMIN]}
+      requireAny={[ROLES.IDIR_VIEWER, ROLES.VIEWER, ROLES.ADMIN]}
       redirectTo={ROUTE_PATHS.REC_RESOURCE_FILES.replace('$id', id)}
     >
       <RecResourceAssetsPage />

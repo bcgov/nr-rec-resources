@@ -1,127 +1,320 @@
-import { Col, Row, Stack } from 'react-bootstrap';
+import { useCallback, useMemo, useState } from 'react';
+import { Alert, Button, Spinner, Stack } from 'react-bootstrap';
 import { EditableGuard } from '@/components/auth';
-import { CopyButton } from '@shared/components/copy-button';
-import { FieldItem } from '../shared/FieldItem';
 import { RecResourceLocationSection } from '@/pages/rec-resource-page/components/RecResourceLocationSection';
 import { Route } from '@/routes/rec-resource/$id/geospatial';
-import { ROUTE_PATHS } from '@/constants/routes';
 import { useRecResource } from '@/pages/rec-resource-page/hooks/useRecResource';
 import { useGetRecreationResourceGeospatial } from '@/services/hooks/recreation-resource-admin/useGetRecreationResourceGeospatial';
-import { Link } from '@tanstack/react-router';
+import { useGetMapFeatureRequestsByRecResourceId } from '@/services/hooks/recreation-resource-admin/useGetMapFeatureRequestsByRecResourceId';
+import { useGetExhibitADocs } from '@/services/hooks/recreation-resource-admin/useGetExhibitADocs';
+import { IMAP_URL } from '@/constants/urls';
+import { buildImapUrlFromLatLng, buildImapUrlFromUtm } from '@/utils/imap';
+import { SpatialSubmissionSection } from '@/components/RecResourceSpatial/SpatialSubmissionSection';
+import { DocumentUploadModal } from '@/components/file/DocumentUploadModal';
 
-const geometryNumberFormat: Intl.NumberFormatOptions = {
-  minimumFractionDigits: 2,
-  maximumFractionDigits: 4,
-};
+import './RecResourceGeospatialSection.scss';
+import { useRegenerateExhibitA } from '@/pages/rec-resource-page/components/RecResourceGeospatialSection/EditSection/hooks/useRegenerateExhibitA';
+import { useAdjudicationReport } from '@/pages/rec-resource-page/components/RecResourceGeospatialSection/EditSection/hooks/useAdjudicationReport';
+import { useUnarchiveFlow } from '@/pages/rec-resource-page/components/RecResourceGeospatialSection/EditSection/hooks/useUnarchiveFlow';
+import { useSubmissionExhibitAUpload } from '@/pages/rec-resource-page/components/RecResourceGeospatialSection/EditSection/hooks/useSubmissionExhibitAUpload';
+import { GeospatialFieldsCard } from '@/pages/rec-resource-page/components/RecResourceGeospatialSection/components/GeospatialFieldsCard';
+import { SpatialSubmissionsTable } from '@/pages/rec-resource-page/components/RecResourceGeospatialSection/components/SpatialSubmissionsTable';
+import { UnarchiveOptionsPanel } from '@/pages/rec-resource-page/components/RecResourceGeospatialSection/components/UnarchiveOptionsPanel';
+import { RegenerateExhibitAModal } from '@/pages/rec-resource-page/components/RecResourceGeospatialSection/components/RegenerateExhibitAModal';
+import { useAuthorizations } from '@/hooks/useAuthorizations';
 
 export function RecResourceGeospatialSection() {
   const params = Route.useParams();
   const recResourceId = params?.id;
   const { recResource } = useRecResource();
+  const { isSuperAdmin } = useAuthorizations();
   const isArchived = recResource?.rec_status_code === 'AR';
+
+  const [isSpatialSubmissionOpen, setIsSpatialSubmissionOpen] = useState(false);
+  // Keyed by application_guid only.
+  const [exhibitAUrlBySubmission, setExhibitAUrlBySubmission] = useState<
+    Record<string, string>
+  >({});
 
   const { data: geospatialData } =
     useGetRecreationResourceGeospatial(recResourceId);
-
   const {
-    latitude,
-    longitude,
-    utm_easting,
-    utm_northing,
-    utm_zone,
-    total_length_km,
-    total_area_hectares,
-    right_of_way_m,
-  } = geospatialData || {};
+    data: mapFeatureRequests,
+    isLoading: isRequestsLoading,
+    isFetching: isRequestsFetching,
+    refetch: refetchSpatialSubmissions,
+  } = useGetMapFeatureRequestsByRecResourceId(recResourceId);
+  const { data: exhibitADocs = [] } = useGetExhibitADocs(recResourceId);
 
-  const hasGeometryData = utm_zone && utm_easting && utm_northing;
+  const handleExhibitAUrl = useCallback(
+    (applicationGuid: string, url: string) => {
+      setExhibitAUrlBySubmission((prev) => ({
+        ...prev,
+        [applicationGuid]: url,
+      }));
+    },
+    [],
+  );
 
-  const geospatialItems = [
-    {
-      key: 'utm-zone',
-      label: 'UTM zone',
-      value: utm_zone?.toString(),
-    },
-    {
-      key: 'utm-easting',
-      label: 'UTM easting',
-      value: utm_easting?.toString(),
-    },
-    {
-      key: 'utm-northing',
-      label: 'UTM northing',
-      value: utm_northing?.toString(),
-    },
-    {
-      key: 'latitude',
-      label: 'Latitude',
-      value: latitude ? <CopyButton text={String(latitude)} /> : undefined,
-    },
-    {
-      key: 'longitude',
-      label: 'Longitude',
-      value: longitude ? <CopyButton text={String(longitude)} /> : undefined,
-    },
-    {
-      key: 'total-length',
-      label: 'Total length (km)',
-      value:
-        total_length_km != null
-          ? `${total_length_km.toLocaleString('en-CA', geometryNumberFormat)}`
-          : null,
-    },
-    {
-      key: 'total-area',
-      label: 'Total area (ha)',
-      value:
-        total_area_hectares != null
-          ? `${total_area_hectares.toLocaleString('en-CA', geometryNumberFormat)}`
-          : null,
-    },
-    {
-      key: 'right-of-way',
-      label: 'Right-of-way width (m)',
-      value:
-        right_of_way_m != null
-          ? `${right_of_way_m.toLocaleString('en-CA', geometryNumberFormat)}`
-          : null,
-    },
-  ];
+  const unarchive = useUnarchiveFlow({
+    recResourceId,
+    recResource,
+    isArchived,
+    spatialFeatureGeometry:
+      geospatialData?.spatial_feature_geometry ??
+      recResource?.spatial_feature_geometry,
+    sectionIds: geospatialData?.section_ids,
+  });
+  const upload = useSubmissionExhibitAUpload({
+    recResourceId,
+    onUploaded: handleExhibitAUrl,
+  });
+  const {
+    fileInputRef,
+    modalState,
+    setModalFileName,
+    hideModal,
+    isUploading,
+    startUpload,
+    handleFileInputChange,
+    confirmUpload,
+  } = upload;
+  const regenerate = useRegenerateExhibitA({ onGenerated: handleExhibitAUrl });
+  const { viewAdjudicationReport } = useAdjudicationReport();
+
+  const recResourceWithGeometry = useMemo(
+    () =>
+      recResource
+        ? {
+            ...recResource,
+            site_point_geometry:
+              geospatialData?.site_point_geometry ??
+              recResource.site_point_geometry,
+            spatial_feature_geometry:
+              geospatialData?.spatial_feature_geometry ??
+              recResource.spatial_feature_geometry,
+          }
+        : undefined,
+    [
+      geospatialData?.site_point_geometry,
+      geospatialData?.spatial_feature_geometry,
+      recResource,
+    ],
+  );
+
+  const { latitude, longitude, utm_zone, utm_easting, utm_northing } =
+    geospatialData || {};
+  const imapUrl =
+    latitude != null && longitude != null
+      ? buildImapUrlFromLatLng(latitude, longitude)
+      : utm_zone != null && utm_easting != null && utm_northing != null
+        ? buildImapUrlFromUtm(utm_easting, utm_northing, utm_zone)
+        : IMAP_URL;
+
+  const submissionRows = useMemo(
+    () =>
+      [...(mapFeatureRequests?.data ?? [])].sort((a, b) => {
+        const aTime = a.requested_at ? Date.parse(a.requested_at) : 0;
+        const bTime = b.requested_at ? Date.parse(b.requested_at) : 0;
+        return bTime - aTime;
+      }),
+    [mapFeatureRequests?.data],
+  );
+  const hasPendingSubmission = useMemo(
+    () =>
+      submissionRows.some((row) => {
+        const normalized = row.amend_status_code?.toUpperCase().trim() ?? '';
+        return (
+          normalized.startsWith('PND') ||
+          normalized.includes('PEND') ||
+          normalized === 'PE' ||
+          normalized.startsWith('PE-')
+        );
+      }),
+    [submissionRows],
+  );
+  const hasApprovedSubmission = useMemo(
+    () =>
+      submissionRows.some(
+        (row) => (row.amend_status_code?.toUpperCase().trim() ?? '') === 'APP',
+      ),
+    [submissionRows],
+  );
+  const forceNewRequest = !hasApprovedSubmission;
+  const isRequestsBusy = isRequestsLoading || isRequestsFetching;
+  const disableCreateAction =
+    isRequestsBusy || (!isArchived && hasPendingSubmission);
+
+  const handleStartUnarchive = () => {
+    setIsSpatialSubmissionOpen(false);
+    unarchive.openOptions();
+  };
+
+  const createButtonLabel = isArchived ? 'Unarchive' : 'Create new';
+  const handleCreateOrUnarchive = isArchived
+    ? handleStartUnarchive
+    : () => {
+        if (hasPendingSubmission) {
+          return;
+        }
+        setIsSpatialSubmissionOpen(true);
+      };
 
   return (
-    <Stack direction="vertical" gap={4}>
-      <div className="d-flex justify-content-between align-items-center">
-        <h2>Geospatial</h2>
+    <Stack className="geospatial-section" direction="vertical" gap={4}>
+      <GeospatialFieldsCard
+        recResourceId={recResourceId}
+        resourceTypeCode={recResource?.rec_resource_type_code}
+        isArchived={isArchived}
+        geospatialData={geospatialData}
+      />
 
-        <EditableGuard isArchived={isArchived}>
-          {hasGeometryData && (
-            <Link
-              to={ROUTE_PATHS.REC_RESOURCE_GEOSPATIAL_EDIT.replace(
-                '$id',
-                recResourceId,
-              )}
-              className="btn btn-outline-primary"
-            >
-              Edit
-            </Link>
-          )}
-        </EditableGuard>
-      </div>
-
-      <div className="rec-resource-geospatial-section__body">
-        <Row className="gy-3">
-          {geospatialItems.map((item) => (
-            <Col key={item.key} xs={12} md={6} lg={4}>
-              <FieldItem label={item.label} value={item.value} />
-            </Col>
-          ))}
-        </Row>
-
-        {recResource && (
-          <div className="mt-4">
-            <RecResourceLocationSection recResource={recResource} />
+      {recResourceWithGeometry && (
+        <div className="geospatial-section__card">
+          <div className="geospatial-section__card-header">
+            <h2 className="geospatial-section__card-title">Location map</h2>
           </div>
-        )}
+          <div className="geospatial-section__card-body">
+            <RecResourceLocationSection
+              recResource={recResourceWithGeometry}
+              showHeading={false}
+              imapUrl={imapUrl}
+            />
+          </div>
+        </div>
+      )}
+
+      <div className="geospatial-section__card" id="spatial-submissions">
+        <div className="geospatial-section__card-header">
+          <h2 className="geospatial-section__card-title">
+            Spatial submissions
+          </h2>
+        </div>
+        <div className="geospatial-section__card-body">
+          {isRequestsBusy ? (
+            <Alert
+              variant="light"
+              className="mb-0 d-flex align-items-center gap-2"
+            >
+              <Spinner animation="border" size="sm" aria-hidden="true" />
+              <span>Loading spatial submissions...</span>
+            </Alert>
+          ) : submissionRows.length === 0 ? (
+            <p className="text-muted mb-0">No spatial submissions yet.</p>
+          ) : (
+            <SpatialSubmissionsTable
+              rows={submissionRows}
+              exhibitADocs={exhibitADocs}
+              exhibitAUrlOverrides={exhibitAUrlBySubmission}
+              isUploading={isUploading}
+              isRegenerating={regenerate.isPending}
+              onViewAdjudicationReport={viewAdjudicationReport}
+              onUpload={startUpload}
+              onRegenerate={regenerate.start}
+            />
+          )}
+
+          <EditableGuard isArchived={isArchived}>
+            {isSuperAdmin &&
+            !isSpatialSubmissionOpen &&
+            !unarchive.showOptions ? (
+              <div className="mt-3">
+                <Button
+                  size="sm"
+                  variant="primary"
+                  onClick={handleCreateOrUnarchive}
+                  disabled={disableCreateAction}
+                >
+                  {createButtonLabel}
+                </Button>
+                {!isArchived && hasPendingSubmission ? (
+                  <p className="text-muted mt-2 mb-0">
+                    A pending spatial submission already exists. Wait until it
+                    is processed before creating a new request.
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
+          </EditableGuard>
+
+          {unarchive.showOptions ? (
+            <UnarchiveOptionsPanel
+              features={unarchive.previewFeatures}
+              resourceTypeCode={recResource?.rec_resource_type_code}
+              archivedAt={unarchive.archivedAt}
+              archiveAgeHours={unarchive.archiveAgeHours}
+              totalAreaHectares={geospatialData?.total_area_hectares}
+              totalLengthKm={geospatialData?.total_length_km}
+              isBusy={unarchive.isRestoring}
+              onReuse={() => {
+                void unarchive.restoreWithExistingData();
+              }}
+              onUploadNew={() => {
+                unarchive.closeOptions();
+                setIsSpatialSubmissionOpen(true);
+              }}
+              onCancel={unarchive.closeOptions}
+            />
+          ) : null}
+
+          {isSpatialSubmissionOpen ? (
+            <div className="mt-4 pt-3 border-top">
+              <SpatialSubmissionSection
+                recResourceId={recResourceId}
+                defaultRecreationTypeCode={recResource?.rec_resource_type_code}
+                defaultNaturalResourceDistrict={
+                  recResource?.natural_resource_org_unit_name || undefined
+                }
+                defaultRecreationDistrict={
+                  recResource?.recreation_district?.district_code
+                }
+                editMode={true}
+                forceNewRequest={forceNewRequest}
+                useGeospatialCompactForm={true}
+                existingSectionIds={geospatialData?.section_ids ?? undefined}
+                showCreateHeading={true}
+                onCancel={() => setIsSpatialSubmissionOpen(false)}
+                onSubmissionResult={(status) => {
+                  if (status.variant === 'success') {
+                    setIsSpatialSubmissionOpen(false);
+                    void refetchSpatialSubmissions();
+                  }
+                }}
+              />
+            </div>
+          ) : null}
+
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="application/pdf"
+            className="d-none"
+            onChange={handleFileInputChange}
+            aria-label="Upload Exhibit A document"
+          />
+
+          <DocumentUploadModal
+            show={modalState.show}
+            file={modalState.file}
+            fileName={modalState.fileName}
+            showAlert={false}
+            fileNameError={modalState.fileNameError}
+            onFileNameChange={setModalFileName}
+            onCancel={hideModal}
+            onConfirm={confirmUpload}
+            title="Upload Exhibit A document"
+          />
+
+          <RegenerateExhibitAModal
+            state={regenerate.state}
+            isPending={regenerate.isPending}
+            onChange={regenerate.updateOptions}
+            onCancel={regenerate.cancel}
+            onConfirm={() => {
+              void regenerate.confirm();
+            }}
+          />
+        </div>
       </div>
     </Stack>
   );

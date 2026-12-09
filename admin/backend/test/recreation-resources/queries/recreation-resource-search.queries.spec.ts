@@ -142,6 +142,43 @@ describe('recreation-resource-search.queries', () => {
     );
   });
 
+  it('applies display_on_public_site only when exactly one boolean value is provided', () => {
+    const whereVisible = buildSearchWhereSql({
+      display_on_public_site: ['true'],
+    });
+    const whereHidden = buildSearchWhereSql({
+      display_on_public_site: ['false'],
+    });
+    const whereBoth = buildSearchWhereSql({
+      display_on_public_site: ['true', 'false'],
+    });
+
+    expect(normalizeSql(whereVisible)).toContain(
+      'rr.display_on_public_site = ?',
+    );
+    expect(whereVisible.values).toContain(true);
+
+    expect(normalizeSql(whereHidden)).toContain(
+      'rr.display_on_public_site = ?',
+    );
+    expect(whereHidden.values).toContain(false);
+
+    expect(normalizeSql(whereBoth)).not.toContain(
+      'rr.display_on_public_site = ?',
+    );
+  });
+
+  it('uses explicit rec_status filters instead of the default archived exclusion', () => {
+    const whereSql = buildSearchWhereSql({ rec_status: ['HI', 'AR'] });
+    const normalizedSql = normalizeSql(whereSql);
+
+    expect(normalizedSql).toContain('rr.rec_status_code IN (?,?)');
+    expect(normalizedSql).not.toContain(
+      "rr.rec_status_code IS DISTINCT FROM 'AR'",
+    );
+    expect(whereSql.values).toEqual(['HI', 'AR']);
+  });
+
   it('maps raw SQL sorts and derived order clauses correctly', () => {
     expect(RAW_SQL_SORTS.has('type:asc')).toBe(true);
     expect(RAW_SQL_SORTS.has('public_access_status:asc')).toBe(true);
@@ -193,6 +230,10 @@ describe('recreation-resource-search.queries', () => {
     const normalizedIdsSql = normalizeSql(idsQuery);
     expect(normalizedIdsSql).toContain('LEFT JOIN LATERAL');
     expect(normalizedIdsSql).toContain('Reservable');
+    // 'Reservable' must hinge on actual contact info, not just a row existing
+    expect(normalizedIdsSql).toContain(
+      "NULLIF(BTRIM(rrri.reservation_website), '') IS NOT NULL",
+    );
     expect(normalizedIdsSql).toContain('Has fees');
     expect(normalizedIdsSql).toContain('No fees');
     expect(normalizedIdsSql).toContain('rf.is_deleted = false');
@@ -219,6 +260,9 @@ describe('recreation-resource-search.queries', () => {
     expect(normalized).toContain('af.access_status_grouplabel');
     expect(normalized).toContain('rst.act_advisories_flat af');
     expect(normalized).toContain('af.rec_resource_id = rr.rec_resource_id');
+    expect(normalized).toContain('af.published_at IS NOT NULL');
+    expect(normalized).toContain('af.expiry_date > now()');
+    expect(normalized).toContain('af.effective_date <= now()');
     expect(normalized).toContain('LIMIT 1');
     expect(normalized).toContain("'Open'");
     expect(normalized).toContain('IN (?,?)');
@@ -255,6 +299,9 @@ describe('recreation-resource-search.queries', () => {
     expect(normalizedJoin).toContain('LEFT JOIN LATERAL');
     expect(normalizedJoin).toContain('rst.act_advisories_flat af');
     expect(normalizedJoin).toContain('af.rec_resource_id = rr.rec_resource_id');
+    expect(normalizedJoin).toContain('af.published_at IS NOT NULL');
+    expect(normalizedJoin).toContain('af.expiry_date > now()');
+    expect(normalizedJoin).toContain('af.effective_date <= now()');
     expect(normalizedJoin).toContain('af.listing_rank DESC');
     expect(normalizedJoin).toContain('LIMIT 1');
     expect(normalizedJoin).toContain("'Open'");

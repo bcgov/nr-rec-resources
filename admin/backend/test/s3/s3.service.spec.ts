@@ -144,6 +144,30 @@ describe('S3Service', () => {
       );
     });
 
+    it('should set Content-Disposition when a download file name is given', async () => {
+      vi.mocked(getSignedUrl).mockResolvedValueOnce('https://test-url.com');
+      await service.getSignedUrl(
+        'REC0001/doc.pdf',
+        3600,
+        'docs.sitesandtrailsbc.REC0001.consent.lake.pdf',
+      );
+      expect(GetObjectCommand).toHaveBeenCalledWith({
+        Bucket: bucketName,
+        Key: 'REC0001/doc.pdf',
+        ResponseContentDisposition:
+          'attachment; filename="docs.sitesandtrailsbc.REC0001.consent.lake.pdf"',
+      });
+    });
+
+    it('should not set Content-Disposition without a download file name', async () => {
+      vi.mocked(getSignedUrl).mockResolvedValueOnce('https://test-url.com');
+      await service.getSignedUrl('REC0001/doc.pdf');
+      expect(GetObjectCommand).toHaveBeenCalledWith({
+        Bucket: bucketName,
+        Key: 'REC0001/doc.pdf',
+      });
+    });
+
     it('should create GetObjectCommand with correct parameters', async () => {
       vi.mocked(getSignedUrl).mockResolvedValueOnce('https://test-url.com');
       await service.getSignedUrl('REC0001/test.pdf');
@@ -294,6 +318,29 @@ describe('S3Service', () => {
         { key: 'REC0002/file1.pdf', size: 500, lastModified: date1 },
         { key: 'REC0002/file2.pdf', size: 1500, lastModified: date2 },
       ]);
+    });
+
+    it('should drop entries without keys and default missing size/lastModified', async () => {
+      const now = new Date('2026-11-12T00:00:00Z');
+      vi.useFakeTimers();
+      vi.setSystemTime(now);
+      mockS3Client.send.mockResolvedValueOnce({
+        Contents: [
+          { Key: undefined, Size: 5, LastModified: new Date('2024-01-01') },
+          { Key: 'REC0003/file.pdf' },
+        ],
+      } as any);
+
+      const result = await service.listObjectsByPrefix('REC0003/');
+
+      expect(result).toEqual([
+        {
+          key: 'REC0003/file.pdf',
+          size: 0,
+          lastModified: now,
+        },
+      ]);
+      vi.useRealTimers();
     });
   });
 
@@ -466,6 +513,79 @@ describe('S3Service', () => {
       );
 
       expect(result).toBe('REC0001/test document #2024.pdf');
+    });
+  });
+
+  describe('uploadFileToKey', () => {
+    const file = Buffer.from('pdf-bytes');
+
+    it.each([
+      ['empty', ''],
+      ['null', null],
+      ['whitespace only', '   '],
+    ])('should throw BadRequestException when key is %s', async (_, key) => {
+      const promise = service.uploadFileToKey(key as any, file);
+      await expect(promise).rejects.toThrow(BadRequestException);
+      await expect(promise).rejects.toThrow('S3 key is required');
+    });
+
+    it.each([
+      ['empty', Buffer.from('')],
+      ['null', null],
+    ])(
+      'should throw FileValidationException when file buffer is %s',
+      async (_, invalidFile) => {
+        await expect(
+          service.uploadFileToKey('folder/doc.pdf', invalidFile as any),
+        ).rejects.toThrow('File buffer cannot be empty');
+      },
+    );
+
+    it.each([
+      ['empty', ''],
+      ['null', null],
+      ['whitespace only', '   '],
+    ])(
+      'should throw BadRequestException when contentType is %s',
+      async (_, contentType) => {
+        const promise = service.uploadFileToKey(
+          'folder/doc.pdf',
+          file,
+          contentType as any,
+        );
+        await expect(promise).rejects.toThrow(BadRequestException);
+        await expect(promise).rejects.toThrow('Content type is required');
+      },
+    );
+
+    it('should upload file to a trimmed key and return normalized key', async () => {
+      mockS3Client.send.mockResolvedValueOnce({} as any);
+
+      const result = await service.uploadFileToKey(
+        '  folder/my.pdf  ',
+        file,
+        '  application/pdf  ',
+      );
+
+      expect(result).toBe('folder/my.pdf');
+      expect(mockS3Client.send).toHaveBeenCalledTimes(1);
+      expect(mockS3Client.send.mock.calls[0]?.[0]).toBeInstanceOf(
+        PutObjectCommand,
+      );
+      expect(vi.mocked(PutObjectCommand).mock.calls[0]?.[0]).toEqual({
+        Bucket: bucketName,
+        Key: 'folder/my.pdf',
+        Body: file,
+        ContentType: 'application/pdf',
+      });
+    });
+
+    it('should throw InternalServerErrorException when upload fails', async () => {
+      mockS3Client.send.mockRejectedValueOnce(new Error('Access Denied'));
+
+      const promise = service.uploadFileToKey('folder/my.pdf', file);
+      await expect(promise).rejects.toThrow(InternalServerErrorException);
+      await expect(promise).rejects.toThrow('Failed to upload file to key');
     });
   });
 
@@ -815,6 +935,105 @@ describe('S3Service', () => {
         expect(result).toBe(expectedUrl);
         expect(getSignedUrl).not.toHaveBeenCalled();
       });
+    });
+  });
+
+  describe('putJson', () => {
+    it.each([
+      ['empty', ''],
+      ['null', null],
+      ['whitespace only', '   '],
+    ])('should throw BadRequestException when key is %s', async (_, key) => {
+      const promise = service.putJson(key as any, { a: 1 });
+      await expect(promise).rejects.toThrow(BadRequestException);
+      await expect(promise).rejects.toThrow('S3 key is required');
+    });
+
+    it('should write serialized JSON with the json content type', async () => {
+      mockS3Client.send.mockResolvedValueOnce({} as any);
+
+      await service.putJson('recreation-lines.manifest.json', {
+        layer: 'recreation-lines',
+        feature_count: 3,
+      });
+
+      expect(mockS3Client.send.mock.calls[0]?.[0]).toBeInstanceOf(
+        PutObjectCommand,
+      );
+      expect(vi.mocked(PutObjectCommand).mock.calls[0]?.[0]).toEqual({
+        Bucket: bucketName,
+        Key: 'recreation-lines.manifest.json',
+        Body: '{"layer":"recreation-lines","feature_count":3}',
+        ContentType: 'application/json',
+      });
+    });
+
+    it('should trim the key before writing', async () => {
+      mockS3Client.send.mockResolvedValueOnce({} as any);
+
+      await service.putJson('  spaced.manifest.json  ', {});
+
+      expect(vi.mocked(PutObjectCommand).mock.calls[0]?.[0]?.Key).toBe(
+        'spaced.manifest.json',
+      );
+    });
+
+    it('should throw InternalServerErrorException when the write fails', async () => {
+      mockS3Client.send.mockRejectedValueOnce(new Error('Access Denied'));
+
+      const promise = service.putJson('a.manifest.json', {});
+      await expect(promise).rejects.toThrow(InternalServerErrorException);
+      await expect(promise).rejects.toThrow('Failed to write JSON for key');
+    });
+  });
+
+  describe('objectExists', () => {
+    it.each([
+      ['empty', ''],
+      ['null', null],
+      ['whitespace only', '   '],
+    ])('should throw BadRequestException when key is %s', async (_, key) => {
+      const promise = service.objectExists(key as any);
+      await expect(promise).rejects.toThrow(BadRequestException);
+      await expect(promise).rejects.toThrow('S3 key is required');
+    });
+
+    it('should return true when the object is present', async () => {
+      mockS3Client.send.mockResolvedValueOnce({} as any);
+
+      await expect(
+        service.objectExists('recreation-lines.geojson.gz'),
+      ).resolves.toBe(true);
+      expect(mockS3Client.send.mock.calls[0]?.[0]).toBeInstanceOf(
+        HeadObjectCommand,
+      );
+      expect(vi.mocked(HeadObjectCommand).mock.calls[0]?.[0]).toEqual({
+        Bucket: bucketName,
+        Key: 'recreation-lines.geojson.gz',
+      });
+    });
+
+    it.each([
+      ['a NotFound name', { name: 'NotFound' }],
+      ['a 404 status code', { $metadata: { httpStatusCode: 404 } }],
+    ])('should return false for %s', async (_, rejection) => {
+      mockS3Client.send.mockRejectedValueOnce(rejection);
+
+      await expect(service.objectExists('missing.geojson.gz')).resolves.toBe(
+        false,
+      );
+    });
+
+    it('should throw InternalServerErrorException for any other failure', async () => {
+      mockS3Client.send.mockRejectedValueOnce({
+        name: 'AccessDenied',
+        message: 'Access Denied',
+        $metadata: { httpStatusCode: 403 },
+      });
+
+      const promise = service.objectExists('forbidden.geojson.gz');
+      await expect(promise).rejects.toThrow(InternalServerErrorException);
+      await expect(promise).rejects.toThrow('Failed to check for key');
     });
   });
 });

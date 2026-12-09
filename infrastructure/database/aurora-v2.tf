@@ -88,7 +88,9 @@ EOF
 
 module "aurora_postgresql_v2" {
   source = "terraform-aws-modules/rds-aurora/aws"
-  version = "~> 10.0"
+  # Needs aws >= 6.61, which is what terraform/database/terragrunt.hcl pins.
+  # If a newer version raises the floor again, bump both together.
+  version = "10.4.1"
 
   name              = var.db_cluster_name
   engine            = data.aws_rds_engine_version.postgresql.engine

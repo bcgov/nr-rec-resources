@@ -44,7 +44,7 @@ describe('useExportState', () => {
             id: 'objective-list',
             label: 'Objective list',
             source: 'RST',
-            info: 'not-implemented',
+            info: 'Dataset note',
           },
         ],
       },
@@ -65,7 +65,39 @@ describe('useExportState', () => {
     });
   });
 
-  it('resets filters on dataset change and disables preview for unavailable datasets', () => {
+  it('passes includeArchived through to the preview and resets it on dataset change', () => {
+    const { result } = renderHook(() => useExportState());
+
+    act(() => {
+      result.current.filters.handlers.handleDatasetChange(
+        toSelectChangeEvent('file-details'),
+      );
+    });
+
+    expect(result.current.filters.includeArchived).toBe(true);
+
+    act(() => {
+      result.current.filters.handlers.handleIncludeArchivedChange(
+        toSelectChangeEvent('false'),
+      );
+    });
+
+    expect(result.current.filters.includeArchived).toBe(false);
+    expect(mockUseGetExportPreview).toHaveBeenLastCalledWith(
+      expect.objectContaining({ includeArchived: false }),
+    );
+
+    // switching datasets puts the archived opt-out back to the default
+    act(() => {
+      result.current.filters.handlers.handleDatasetChange(
+        toSelectChangeEvent('objective-list'),
+      );
+    });
+
+    expect(result.current.filters.includeArchived).toBe(true);
+  });
+
+  it('resets filters on dataset change and keeps preview enabled', () => {
     const { result } = renderHook(() => useExportState());
 
     act(() => {
@@ -85,9 +117,15 @@ describe('useExportState', () => {
 
     expect(result.current.filters.district).toBe('');
     expect(result.current.filters.resourceType).toBe('');
-    expect(result.current.preview.isEnabled).toBe(false);
-    expect(result.current.download.isDisabled).toBe(true);
-    expect(mockUseGetExportPreview).toHaveBeenLastCalledWith(null);
+    expect(result.current.preview.isEnabled).toBe(true);
+    expect(result.current.download.isDisabled).toBe(false);
+    expect(mockUseGetExportPreview).toHaveBeenLastCalledWith({
+      dataset: 'objective-list',
+      district: undefined,
+      resourceType: undefined,
+      includeArchived: true,
+      limit: 50,
+    });
 
     act(() => {
       result.current.filters.handlers.handleDatasetChange(
@@ -101,6 +139,7 @@ describe('useExportState', () => {
       dataset: 'file-details',
       district: undefined,
       resourceType: undefined,
+      includeArchived: true,
       limit: 50,
     });
   });
@@ -157,6 +196,7 @@ describe('useExportState', () => {
       dataset: 'file-details',
       district: undefined,
       resourceType: undefined,
+      includeArchived: true,
     });
     expect(anchor.download).toBe('exports.csv');
     expect(anchor.href).toBe('blob:test-download');
@@ -209,7 +249,9 @@ describe('useExportState', () => {
       await result.current.download.handleDownload();
     });
 
-    expect(anchor.download).toBe('file-details.csv');
+    expect(anchor.download).toMatch(
+      /^exports\.sitesandtrailsbc\.file-details\.\d{4}-\d{2}-\d{2}\.csv$/,
+    );
     expect(createObjectUrlSpy).toHaveBeenCalledWith(blob);
   });
 });

@@ -24,6 +24,11 @@ locals {
     ? data.terraform_remote_state.storage[0].outputs.cloudfront_url
     : "https://placeholder.cloudfront.net"
   )
+  bcgw_exports_bucket = (
+    can(data.terraform_remote_state.storage[0].outputs.bcgw_exports_bucket.name)
+    ? data.terraform_remote_state.storage[0].outputs.bcgw_exports_bucket.name
+    : "placeholder-bcgw-exports-bucket"
+  )
 }
 
 data "aws_secretsmanager_secret" "db_master_creds" {
@@ -199,8 +204,32 @@ resource "aws_ecs_task_definition" "node_api_task" {
           value = var.act_css_client_id
         },
         {
+          name  = "SNCSC_BASE_URL"
+          value = var.sncsc_base_url
+        },
+        {
+          name  = "SNCSC_INTEGRATION_CLIENT_ID"
+          value = var.sncsc_integration_client_id
+        },
+        {
+          name  = "SNCSC_INTEGRATION_CLIENT_SECRET"
+          value = var.sncsc_integration_client_secret
+        },
+        {
+          name  = "SNCSC_DM_CLIENT_ID"
+          value = var.sncsc_dm_client_id
+        },
+        {
+          name  = "SNCSC_DM_CLIENT_SECRET"
+          value = var.sncsc_dm_client_secret
+        },
+        {
           name  = "ESTABLISHMENT_ORDER_DOCS_BUCKET"
           value = var.app == "admin" ? aws_s3_bucket.establishment_order_docs[0].id : ""
+        },
+        {
+          name  = "EXHIBIT_A_DOCS_BUCKET"
+          value = var.app == "admin" ? aws_s3_bucket.exhibit_a_docs[0].id : ""
         },
         {
           name  = "AWS_REGION"
@@ -223,8 +252,16 @@ resource "aws_ecs_task_definition" "node_api_task" {
           value = var.app == "admin" ? local.storage_consent_forms_bucket : ""
         },
         {
-          name  = "FEATURE_ADVISORY_STATUS"
-          value = var.app == "public" ? var.feature_advisory_status : ""
+          name  = "BCGW_EXPORTS_BUCKET"
+          value = var.app == "admin" ? local.bcgw_exports_bucket : ""
+        },
+        {
+          name  = "BCGW_EXPORT_ENABLED"
+          value = var.app == "admin" ? tostring(var.bcgw_export_enabled) : "false"
+        },
+        {
+          name  = "BCGW_EXPORT_CRON"
+          value = var.app == "admin" ? var.bcgw_export_cron : ""
         }
       ]
       portMappings = [

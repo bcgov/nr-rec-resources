@@ -41,9 +41,8 @@ describe('RecResource Assets Index Route', () => {
     expect(screen.getByTestId('rec-resource-assets-page')).toBeInTheDocument();
     expect(mockRoleRouteGuard).toHaveBeenCalledWith(
       expect.objectContaining({
-        requireAll: ['rst-developer'],
-        requireAny: ['rst-viewer', 'rst-admin'],
-        redirectTo: '/rec-resource/REC123/files',
+        requireAny: ['rst-idir-viewer', 'rst-viewer', 'rst-admin'],
+        redirectTo: '/rec-resource/REC123/images-and-documents',
         children: expect.anything(),
       }),
     );

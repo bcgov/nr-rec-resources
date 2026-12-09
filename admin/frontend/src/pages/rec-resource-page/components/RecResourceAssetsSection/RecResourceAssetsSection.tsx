@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { useParams } from '@tanstack/react-router';
+import { useEffect, useState } from 'react';
+import { useNavigate, useParams } from '@tanstack/react-router';
 import {
   Dropdown,
   Spinner,
@@ -10,15 +10,40 @@ import {
 import { faPlus } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { CustomButton } from '@/components';
+import { EditableGuard } from '@/components/auth';
+import { useAuthorizations } from '@/hooks/useAuthorizations';
 import {
+  useDeleteAsset,
   useGetAssetCodes,
   useGetAssetsByRecResourceId,
   useGetRecreationResourceById,
   useGetRepairCodes,
+  useUpdateAsset,
+  useUpdateAssetRepair,
+  useUpdateRecreationResource,
 } from '@/services/hooks/recreation-resource-admin';
+import type { UpdateRecreationAssetRepairDto } from '@/services/recreation-resource-admin';
+import {
+  addErrorNotification,
+  addSuccessNotification,
+} from '@/store/notificationStore';
+import { ROUTE_PATHS } from '@/constants/routes';
+import { parseNumber, toDateInputValue } from '@/utils/assetForm';
+import { buildAssetUpdateDto, buildInspectionDatesDto } from './editPayloads';
+import {
+  buildPendingAssetChanges,
+  buildPendingAssetRepairChanges,
+  deleteAssetWithLinkedChildren,
+  getCoordinateValidationError,
+} from './assetEditShared';
 import { AddRepairModal } from './AddRepairModal';
 import { BulkAssetEditModal } from './BulkAssetEditModal';
 import { AssetCard } from './AssetCard';
+import {
+  AssetCardEdit,
+  type AssetDeleteMode,
+  type AssetEditFormValues,
+} from './AssetCardEdit';
 import { AssetSummaryCards } from './AssetSummaryCards';
 import { AssetTypeCard } from './AssetTypeCard';
 import { BulkAddAssetsModal } from './BulkAddAssetsModal';
@@ -26,6 +51,7 @@ import { BulkAddCampsitesModal } from './BulkAddCampsitesModal';
 import { computeAssetSummary } from './assetSummary';
 import { groupAssetsByType } from './assetTypeGrouping';
 import { CampsiteCard } from './CampsiteCard';
+import { InspectionDatesEdit } from './InspectionDatesEdit';
 import {
   CAMPSITE_STRUCTURE_CODE,
   groupAssetsByCampsite,
@@ -38,6 +64,8 @@ type AssetGroupMode = 'type' | 'campsite';
 
 export function RecResourceAssetsSection() {
   const { id: recResourceId } = useParams({ from: '/rec-resource/$id' });
+  const navigate = useNavigate();
+  const { canEdit } = useAuthorizations();
   const [groupMode, setGroupMode] = useState<AssetGroupMode>('type');
   const [isAddRepairModalOpen, setIsAddRepairModalOpen] = useState(false);
   const [isBulkAddModalOpen, setIsBulkAddModalOpen] = useState(false);
@@ -45,6 +73,25 @@ export function RecResourceAssetsSection() {
     useState(false);
   const [isBulkEditAssetModalOpen, setIsBulkEditAssetModalOpen] =
     useState(false);
+
+  // Inline campsite editing state
+  const [editingCampsiteId, setEditingCampsiteId] = useState<number | null>(
+    null,
+  );
+  const [pendingChanges, setPendingChanges] = useState<
+    Map<number, AssetEditFormValues>
+  >(new Map());
+  const [pendingRepairChanges, setPendingRepairChanges] = useState<
+    Map<number, Partial<UpdateRecreationAssetRepairDto>>
+  >(new Map());
+  const [isSavingCampsite, setIsSavingCampsite] = useState(false);
+  const [campsiteSaveAttemptCount, setCampsiteSaveAttemptCount] = useState(0);
+
+  // Inspection edit state
+  const [isInspectionEditOpen, setIsInspectionEditOpen] = useState(false);
+  const [inspectionDate, setInspectionDate] = useState('');
+  const [dangerTreeDate, setDangerTreeDate] = useState('');
+  const [isSavingInspections, setIsSavingInspections] = useState(false);
 
   const {
     data: assets,
@@ -54,39 +101,227 @@ export function RecResourceAssetsSection() {
   const { data: assetCodes = [] } = useGetAssetCodes();
   const { data: repairCodes = [] } = useGetRepairCodes();
   const { data: resource } = useGetRecreationResourceById(recResourceId);
+  const { mutateAsync: updateResource } = useUpdateRecreationResource();
+  const { mutateAsync: updateAsset } = useUpdateAsset();
+  const { mutateAsync: updateRepair } = useUpdateAssetRepair();
+  const { mutateAsync: deleteAssetMutation } = useDeleteAsset();
+
+  const summaryInspectionDate = inspectionDate
+    ? new Date(inspectionDate)
+    : (resource?.last_rec_inspection_date ?? null);
+  const summaryDangerTreeDate = dangerTreeDate
+    ? new Date(dangerTreeDate)
+    : (resource?.last_hzrd_tree_assess_date ?? null);
 
   const summary = computeAssetSummary(
     assets ?? [],
-    resource?.last_rec_inspection_date ?? null,
-    resource?.last_hzrd_tree_assess_date ?? null,
+    summaryInspectionDate,
+    summaryDangerTreeDate,
     assetCodes,
   );
   const typeGroups = groupAssetsByType(assets ?? [], assetCodes ?? []);
   const campsiteGroups = groupAssetsByCampsite(assets ?? []);
   const hasCampsites = campsiteGroups.length > 0;
-  const codeMap = new Map((assetCodes ?? []).map((c) => [c.asset_code, c]));
+
+  useEffect(() => {
+    if (!hasCampsites && groupMode === 'campsite') {
+      setGroupMode('type');
+    }
+  }, [groupMode, hasCampsites]);
+
+  function handleEditChange(assetId: number, values: AssetEditFormValues) {
+    setPendingChanges((prev) => new Map(prev).set(assetId, values));
+  }
+
+  function handleRepairChange(
+    repairId: number,
+    dto: Partial<UpdateRecreationAssetRepairDto>,
+  ) {
+    setPendingRepairChanges((prev) => {
+      const updated = new Map(prev);
+      updated.set(repairId, { ...updated.get(repairId), ...dto });
+      return updated;
+    });
+  }
+
+  function handleCancelCampsiteEdit() {
+    setEditingCampsiteId(null);
+    setPendingChanges(new Map());
+    setPendingRepairChanges(new Map());
+    setCampsiteSaveAttemptCount(0);
+  }
+
+  async function handleSaveCampsiteEdit() {
+    setCampsiteSaveAttemptCount((count) => count + 1);
+
+    if (pendingChanges.size === 0 && pendingRepairChanges.size === 0) {
+      addErrorNotification('No changes to save.', 'saveCampsite-no-changes');
+      return;
+    }
+
+    for (const [, values] of pendingChanges) {
+      const coordinateError = getCoordinateValidationError(values);
+      if (coordinateError) {
+        return;
+      }
+    }
+
+    setIsSavingCampsite(true);
+    try {
+      await Promise.all([
+        ...Array.from(pendingChanges.entries()).map(([assetId, values]) => {
+          const lat = parseNumber(values.latitude);
+          const lng = parseNumber(values.longitude);
+          const hasBoth = lat !== null && lng !== null;
+          return updateAsset({
+            assetId,
+            recResourceId,
+            dto: {
+              ...buildAssetUpdateDto(values),
+              latitude: lat ?? null,
+              longitude: lng ?? null,
+              geometry_type_code: hasBoth ? 'PT' : null,
+            },
+          });
+        }),
+        ...Array.from(pendingRepairChanges.entries()).map(([repairId, dto]) =>
+          updateRepair({ repairId, recResourceId, dto }),
+        ),
+      ]);
+      addSuccessNotification(
+        'Campsite assets updated successfully.',
+        'saveCampsite-success',
+      );
+      setEditingCampsiteId(null);
+      setPendingChanges(new Map());
+      setPendingRepairChanges(new Map());
+      setCampsiteSaveAttemptCount(0);
+    } catch {
+      addErrorNotification(
+        'Failed to save campsite changes. Please try again.',
+        'saveCampsite-error',
+      );
+    } finally {
+      setIsSavingCampsite(false);
+    }
+  }
+
+  useEffect(() => {
+    setInspectionDate(toDateInputValue(resource?.last_rec_inspection_date));
+    setDangerTreeDate(toDateInputValue(resource?.last_hzrd_tree_assess_date));
+  }, [
+    resource?.last_rec_inspection_date,
+    resource?.last_hzrd_tree_assess_date,
+  ]);
+
+  async function handleSaveInspections() {
+    if (!recResourceId) return;
+    setIsSavingInspections(true);
+    try {
+      await updateResource({
+        recResourceId,
+        updateRecreationResourceDto: buildInspectionDatesDto(
+          inspectionDate,
+          dangerTreeDate,
+        ),
+      });
+      addSuccessNotification(
+        'Inspection dates updated successfully.',
+        'updateInspections-success',
+      );
+      setIsInspectionEditOpen(false);
+    } catch {
+      addErrorNotification(
+        'Failed to update inspection dates. Please try again.',
+        'updateInspections-error',
+      );
+    } finally {
+      setIsSavingInspections(false);
+    }
+  }
+
+  function handleCancelInspections() {
+    setInspectionDate(toDateInputValue(resource?.last_rec_inspection_date));
+    setDangerTreeDate(toDateInputValue(resource?.last_hzrd_tree_assess_date));
+    setIsInspectionEditOpen(false);
+  }
+
+  async function handleDeleteAsset(assetId: number, mode?: AssetDeleteMode) {
+    if (!recResourceId) return;
+
+    try {
+      await deleteAssetWithLinkedChildren({
+        assets,
+        assetId,
+        mode,
+        recResourceId,
+        updateAsset,
+        deleteAssetMutation,
+      });
+      setPendingChanges((prev) => buildPendingAssetChanges(prev, assetId));
+      setPendingRepairChanges((prev) => {
+        return buildPendingAssetRepairChanges(prev, assets, assetId);
+      });
+      if (editingCampsiteId === assetId) {
+        setEditingCampsiteId(null);
+      }
+    } catch {
+      addErrorNotification(
+        'Failed to delete asset. Please try again.',
+        'deleteAsset-error',
+      );
+    }
+  }
 
   return (
     <Stack direction="vertical" className="pb-4" gap={3}>
       <div className="d-flex justify-content-between align-items-center gap-3">
         <h2 className="mb-0">Assets</h2>
-        <Dropdown>
-          <Dropdown.Toggle variant="primary" id="assets-actions-dropdown">
-            Actions
-          </Dropdown.Toggle>
-          <Dropdown.Menu align="end">
-            <Dropdown.Item onClick={() => setIsBulkEditAssetModalOpen(true)}>
-              Update assets
-            </Dropdown.Item>
-            <Dropdown.Item onClick={() => setIsBulkAddModalOpen(true)}>
-              Add assets
-            </Dropdown.Item>
-            <Dropdown.Item onClick={() => setIsBulkAddCampsitesModalOpen(true)}>
-              Add campsites
-            </Dropdown.Item>
-          </Dropdown.Menu>
-        </Dropdown>
+        <div className="d-flex align-items-center gap-2">
+          <EditableGuard>
+            <Dropdown>
+              <Dropdown.Toggle variant="primary" id="assets-actions-dropdown">
+                Actions
+              </Dropdown.Toggle>
+              <Dropdown.Menu align="end">
+                <Dropdown.Item
+                  onClick={() => setIsBulkEditAssetModalOpen(true)}
+                >
+                  Update assets
+                </Dropdown.Item>
+                <Dropdown.Item onClick={() => setIsBulkAddModalOpen(true)}>
+                  Add assets
+                </Dropdown.Item>
+                <Dropdown.Item
+                  onClick={() => setIsBulkAddCampsitesModalOpen(true)}
+                >
+                  Add campsites
+                </Dropdown.Item>
+                <Dropdown.Item
+                  onClick={() => setIsInspectionEditOpen(true)}
+                  disabled={isInspectionEditOpen}
+                >
+                  Edit inspection dates
+                </Dropdown.Item>
+              </Dropdown.Menu>
+            </Dropdown>
+          </EditableGuard>
+        </div>
       </div>
+
+      {isInspectionEditOpen && (
+        <InspectionDatesEdit
+          currentInspectionDate={resource?.last_rec_inspection_date}
+          currentDangerTreeDate={resource?.last_hzrd_tree_assess_date}
+          inspectionDate={inspectionDate}
+          dangerTreeDate={dangerTreeDate}
+          isSaving={isSavingInspections}
+          onInspectionDateChange={setInspectionDate}
+          onDangerTreeDateChange={setDangerTreeDate}
+          onSave={() => void handleSaveInspections()}
+          onCancel={handleCancelInspections}
+        />
+      )}
 
       <AssetSummaryCards summary={summary} isLoading={isAssetsLoading} />
 
@@ -151,14 +386,16 @@ export function RecResourceAssetsSection() {
             </div>
 
             <div className="d-flex align-items-center gap-2 asset-summary-action-buttons">
-              <CustomButton
-                variant="secondary"
-                className="asset-summary-action-btn"
-                leftIcon={<FontAwesomeIcon icon={faPlus as any} />}
-                onClick={() => setIsAddRepairModalOpen(true)}
-              >
-                Add repair
-              </CustomButton>
+              <EditableGuard>
+                <CustomButton
+                  variant="secondary"
+                  className="asset-summary-action-btn"
+                  leftIcon={<FontAwesomeIcon icon={faPlus as any} />}
+                  onClick={() => setIsAddRepairModalOpen(true)}
+                >
+                  Add repair
+                </CustomButton>
+              </EditableGuard>
             </div>
           </div>
 
@@ -178,6 +415,16 @@ export function RecResourceAssetsSection() {
                   count={group.count}
                   totalValue={group.totalValue}
                   activeRepairsCount={group.activeRepairsCount}
+                  onEdit={
+                    canEdit
+                      ? () =>
+                          void navigate({
+                            to: ROUTE_PATHS.REC_RESOURCE_ASSETS_EDIT,
+                            params: { id: recResourceId },
+                            search: { editGroup: String(group.structureCode) },
+                          })
+                      : undefined
+                  }
                 >
                   <Stack direction="vertical" gap={2}>
                     {group.assets.map((asset) => (
@@ -185,7 +432,9 @@ export function RecResourceAssetsSection() {
                         key={asset.asset_id}
                         asset={asset}
                         repairCodes={repairCodes}
+                        recResourceId={recResourceId}
                         assetCodes={assetCodes}
+                        campsites={campsiteGroups}
                       />
                     ))}
                   </Stack>
@@ -196,53 +445,105 @@ export function RecResourceAssetsSection() {
 
           {groupMode === 'campsite' && (
             <Stack direction="vertical" gap={3}>
-              {campsiteGroups.map(({ campsite, children }) => (
-                <CampsiteCard
-                  key={campsite.asset_id}
-                  eventKey={String(campsite.asset_id)}
-                  description={campsite.asset_name ?? ''}
-                  structureCount={children.length}
-                  totalValue={
-                    (campsite.actual_value ??
-                      codeMap.get(campsite.asset_code)?.default_value ??
-                      0) +
-                    children.reduce(
-                      (sum, child) =>
-                        sum +
-                        (child.actual_value ??
-                          codeMap.get(child.asset_code)?.default_value ??
-                          0),
-                      0,
-                    )
-                  }
-                >
-                  <Stack direction="vertical" gap={2}>
-                    <AssetCard
-                      asset={campsite}
-                      repairCodes={repairCodes}
-                      assetCodes={assetCodes}
-                      className="asset-card--campsite"
-                    />
-                    <div className="campsite-children">
-                      <div className="campsite-children__divider" />
-                      <Stack
-                        direction="vertical"
-                        gap={2}
-                        className="campsite-children__list"
-                      >
-                        {children.map((child) => (
-                          <AssetCard
-                            key={child.asset_id}
-                            asset={child}
+              {campsiteGroups.map(({ campsite, children }) => {
+                const isEditing = editingCampsiteId === campsite.asset_id;
+                return (
+                  <CampsiteCard
+                    key={campsite.asset_id}
+                    eventKey={String(campsite.asset_id)}
+                    description={campsite.asset_name ?? ''}
+                    structureCount={children.length}
+                    isEditing={isEditing}
+                    isSaving={isSavingCampsite}
+                    isDisabled={editingCampsiteId !== null && !isEditing}
+                    onEdit={
+                      canEdit
+                        ? () => setEditingCampsiteId(campsite.asset_id)
+                        : undefined
+                    }
+                    onSave={() => void handleSaveCampsiteEdit()}
+                    onCancel={handleCancelCampsiteEdit}
+                  >
+                    <Stack direction="vertical" gap={2}>
+                      {isEditing ? (
+                        <>
+                          <AssetCardEdit
+                            asset={campsite}
                             repairCodes={repairCodes}
                             assetCodes={assetCodes}
+                            linkedAssetCount={children.length}
+                            className="asset-card--campsite"
+                            recResourceId={recResourceId}
+                            campsites={campsiteGroups}
+                            onChange={handleEditChange}
+                            saveAttemptCount={campsiteSaveAttemptCount}
+                            onRepairChange={handleRepairChange}
+                            onDelete={handleDeleteAsset}
                           />
-                        ))}
-                      </Stack>
-                    </div>
-                  </Stack>
-                </CampsiteCard>
-              ))}
+                          <div className="campsite-children">
+                            <div className="campsite-children__divider" />
+                            <Stack
+                              direction="vertical"
+                              gap={2}
+                              className="campsite-children__list"
+                            >
+                              {children.map((child) => (
+                                <AssetCardEdit
+                                  key={child.asset_id}
+                                  asset={child}
+                                  repairCodes={repairCodes}
+                                  assetCodes={assetCodes}
+                                  linkedAssetCount={
+                                    (assets ?? []).filter(
+                                      (a) => a.parent_id === child.asset_id,
+                                    ).length
+                                  }
+                                  recResourceId={recResourceId}
+                                  campsites={campsiteGroups}
+                                  onChange={handleEditChange}
+                                  saveAttemptCount={campsiteSaveAttemptCount}
+                                  onRepairChange={handleRepairChange}
+                                  onDelete={handleDeleteAsset}
+                                />
+                              ))}
+                            </Stack>
+                          </div>
+                        </>
+                      ) : (
+                        <>
+                          <AssetCard
+                            asset={campsite}
+                            repairCodes={repairCodes}
+                            assetCodes={assetCodes}
+                            campsites={campsiteGroups}
+                            className="asset-card--campsite"
+                            recResourceId={recResourceId}
+                          />
+                          <div className="campsite-children">
+                            <div className="campsite-children__divider" />
+                            <Stack
+                              direction="vertical"
+                              gap={2}
+                              className="campsite-children__list"
+                            >
+                              {children.map((child) => (
+                                <AssetCard
+                                  key={child.asset_id}
+                                  asset={child}
+                                  repairCodes={repairCodes}
+                                  campsites={campsiteGroups}
+                                  assetCodes={assetCodes}
+                                  recResourceId={recResourceId}
+                                />
+                              ))}
+                            </Stack>
+                          </div>
+                        </>
+                      )}
+                    </Stack>
+                  </CampsiteCard>
+                );
+              })}
             </Stack>
           )}
         </>

@@ -1,4 +1,8 @@
 import { PrismaService } from '@/prisma.service';
+import {
+  OPTION_TABLE_MAPPINGS,
+  OPTION_TYPES,
+} from '@/recreation-resources/options/options.constants';
 import { OptionsRepository } from '@/recreation-resources/options/options.repository';
 import { Test, TestingModule } from '@nestjs/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -21,6 +25,13 @@ describe('OptionsRepository', () => {
     archivedField: 'is_archived',
   };
 
+  const mockNaturalDistrictMapping = {
+    idField: 'org_unit_code',
+    labelField: 'org_unit_name',
+    prismaModel: 'natural_resource_org_unit',
+    distinctFields: ['org_unit_code'],
+  };
+
   const createPrismaModel = () => ({
     findMany: vi.fn(),
     findUnique: vi.fn(),
@@ -39,6 +50,7 @@ describe('OptionsRepository', () => {
       recreation_sub_access_code: createPrismaModel(),
       recreation_access: { findFirst: vi.fn() },
       recreation_district_code: createPrismaModel(),
+      natural_resource_org_unit: createPrismaModel(),
       $transaction: vi.fn(),
     };
 
@@ -205,6 +217,40 @@ describe('OptionsRepository', () => {
         orderBy: { description: 'asc' },
       });
     });
+
+    it('should use configured distinct fields for natural district options', async () => {
+      const mockResults = [
+        {
+          org_unit_code: 'DCC',
+          org_unit_name: 'Chilliwack Natural Resource District',
+        },
+        {
+          org_unit_code: 'DPG',
+          org_unit_name: 'Prince George Natural Resource District',
+        },
+      ];
+
+      (prisma as any).natural_resource_org_unit.findMany.mockResolvedValue(
+        mockResults,
+      );
+
+      const result = await repository.findAllByType(mockNaturalDistrictMapping);
+
+      expect(result).toEqual([
+        { id: 'DCC', label: 'Chilliwack Natural Resource District' },
+        { id: 'DPG', label: 'Prince George Natural Resource District' },
+      ]);
+      expect(
+        (prisma as any).natural_resource_org_unit.findMany,
+      ).toHaveBeenCalledWith({
+        select: {
+          org_unit_code: true,
+          org_unit_name: true,
+        },
+        distinct: ['org_unit_code'],
+        orderBy: { org_unit_name: 'asc' },
+      });
+    });
   });
 
   describe('findAllByTypes', () => {
@@ -341,6 +387,114 @@ describe('OptionsRepository', () => {
         ],
       });
       expect((prisma as any).$transaction).toHaveBeenCalled();
+    });
+
+    it('should honor mapping-specific distinct fields in findAllByTypes', async () => {
+      const rows = [
+        {
+          org_unit_code: 'DCC',
+          org_unit_name: 'Chilliwack Natural Resource District',
+        },
+      ];
+
+      (prisma as any).$transaction.mockResolvedValue([rows]);
+
+      const result = await repository.findAllByTypes([
+        { type: 'naturalDistrict', mapping: mockNaturalDistrictMapping },
+      ] as any);
+
+      expect(result).toEqual({
+        naturalDistrict: [
+          { id: 'DCC', label: 'Chilliwack Natural Resource District' },
+        ],
+      });
+      expect(
+        (prisma as any).natural_resource_org_unit.findMany,
+      ).toHaveBeenCalledWith({
+        select: {
+          org_unit_code: true,
+          org_unit_name: true,
+        },
+        distinct: ['org_unit_code'],
+        orderBy: { org_unit_name: 'asc' },
+      });
+    });
+  });
+
+  // Guards against a regression where findAllByTypes de-duplicated on idField
+  // alone, collapsing composite-key tables like access/sub-access down to one
+  // row per parent code.
+  describe('composite-key mappings', () => {
+    const accessMapping = OPTION_TABLE_MAPPINGS[OPTION_TYPES.ACCESS];
+    const accessRows = [
+      {
+        access_code: 'R',
+        access_code_description: 'Road',
+        sub_access_code: '2W',
+        sub_access_code_description: '2 wheel drive',
+      },
+      {
+        access_code: 'R',
+        access_code_description: 'Road',
+        sub_access_code: '4W',
+        sub_access_code_description: '4 wheel drive',
+      },
+      {
+        access_code: 'B',
+        access_code_description: 'Boat-in',
+        sub_access_code: 'BM',
+        sub_access_code_description: 'Motorized',
+      },
+    ];
+
+    const expectedAccessOptions = [
+      {
+        id: 'R',
+        label: 'Road',
+        children: [
+          { id: '2W', label: '2 wheel drive' },
+          { id: '4W', label: '4 wheel drive' },
+        ],
+      },
+      {
+        id: 'B',
+        label: 'Boat-in',
+        children: [{ id: 'BM', label: 'Motorized' }],
+      },
+    ];
+
+    it('should keep every sub-access row in findAllByTypes', async () => {
+      (prisma as any).$transaction.mockResolvedValue([accessRows]);
+
+      const result = await repository.findAllByTypes([
+        { type: 'access', mapping: accessMapping },
+      ] as any);
+
+      expect(
+        (prisma as any).recreation_access_and_sub_access_code.findMany,
+      ).toHaveBeenCalledWith(
+        expect.not.objectContaining({ distinct: expect.anything() }),
+      );
+      expect(result.access).toEqual(expectedAccessOptions);
+    });
+
+    it('should return the same access options from both query paths', async () => {
+      (
+        prisma as any
+      ).recreation_access_and_sub_access_code.findMany.mockResolvedValue(
+        accessRows,
+      );
+      (prisma as any).$transaction.mockResolvedValue([accessRows]);
+
+      const fromSingleType = await repository.findAllByType(
+        accessMapping as any,
+      );
+      const fromMultiType = await repository.findAllByTypes([
+        { type: 'access', mapping: accessMapping },
+      ] as any);
+
+      expect(fromSingleType).toEqual(expectedAccessOptions);
+      expect(fromSingleType).toEqual(fromMultiType.access);
     });
   });
 

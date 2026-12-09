@@ -169,44 +169,53 @@ describe('RecreationResourceController', () => {
   });
 
   describe('findSiteOperator', () => {
-    it('should return a Site Operator object', async () => {
-      const result = {
-        clientNumber: '01',
-        clientName: 'CLIENT 01',
+    const client = (clientNumber: string) =>
+      ({
+        clientNumber,
+        clientName: `CLIENT ${clientNumber}`,
         clientStatusCode: 'ACT',
         clientTypeCode: 'C',
         legalFirstName: 'FIRST NAME',
         legalMiddleName: 'MIDDLE NAME',
         acronym: 'ACR',
-      } as SiteOperatorDto;
-      vi.spyOn(recService, 'findClientNumber').mockResolvedValue('01');
-      vi.spyOn(resourceService, 'findByClientNumber').mockResolvedValue(result);
+      }) as SiteOperatorDto;
+
+    it('should return the single visible partner', async () => {
+      vi.spyOn(recService, 'findSiteOperatorClientNumber').mockResolvedValue(
+        '01',
+      );
+      vi.spyOn(resourceService, 'findByClientNumber').mockImplementation(
+        async (clientNumber: string) => client(clientNumber),
+      );
+
       expect(await controller.findSiteOperator('REC0001')).toStrictEqual(
-        result,
+        client('01'),
       );
     });
 
-    it("should return an error if the client number isn't found", async () => {
-      vi.spyOn(recService, 'findClientNumber').mockResolvedValue(null);
-      try {
-        await controller.findSiteOperator('REC0001');
-      } catch (error) {
-        expect(error).toBeInstanceOf(HttpException);
-        expect((error as HttpException).getStatus()).toBe(404);
-      }
+    it('should return null when the resource has no visible partner', async () => {
+      const findByClientNumber = vi.spyOn(
+        resourceService,
+        'findByClientNumber',
+      );
+      vi.spyOn(recService, 'findSiteOperatorClientNumber').mockResolvedValue(
+        null,
+      );
+
+      expect(await controller.findSiteOperator('REC0001')).toBeNull();
+      // no client lookup when there is nothing to look up
+      expect(findByClientNumber).not.toHaveBeenCalled();
     });
 
-    it('should return an error if the api call fails', async () => {
-      vi.spyOn(recService, 'findClientNumber').mockResolvedValue('01');
+    it('should return null if the api call fails', async () => {
+      vi.spyOn(recService, 'findSiteOperatorClientNumber').mockResolvedValue(
+        '01',
+      );
       vi.spyOn(resourceService, 'findByClientNumber').mockRejectedValue(
         new HttpException('error', 500),
       );
-      try {
-        await controller.findSiteOperator('REC0001');
-      } catch (error) {
-        expect(error).toBeInstanceOf(HttpException);
-        expect((error as HttpException).getStatus()).toBe(500);
-      }
+
+      await expect(controller.findSiteOperator('REC0001')).resolves.toBeNull();
     });
   });
 
@@ -447,7 +456,7 @@ describe('RecreationResourceController', () => {
           site_point_geometry:
             '{"type":"Point","coordinates":[1517313.7088,514447.53]}',
           recreation_district: {
-            description: 'Boundary-South Okanagan',
+            description: 'South Okanagan – Boundary',
             district_code: 'RDBO',
           },
           recreation_resource_reservation_info: null,

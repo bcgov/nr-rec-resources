@@ -1,11 +1,8 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import { useForm } from 'react-hook-form';
 import { useNavigate } from '@tanstack/react-router';
 import { zodResolver } from '@hookform/resolvers/zod';
-import {
-  RecreationResourceGeospatialDto,
-  UpdateRecreationResourceGeospatialDto,
-} from '@/services/recreation-resource-admin';
+import { RecreationResourceGeospatialDto } from '@/services/recreation-resource-admin';
 import useUpdateRecreationResourceGeospatial from '@/services/hooks/recreation-resource-admin/useUpdateRecreationResourceGeospatial';
 import {
   createEditResourceGeospatialSchema,
@@ -17,6 +14,10 @@ import {
   addErrorNotification,
   addSuccessNotification,
 } from '@/store/notificationStore';
+import { validateUtmAgainstSpatialFeatures } from '@/pages/rec-resource-page/components/RecResourceGeospatialSection/EditSection/utils/validateUtmAgainstSpatialFeatures';
+
+const UTM_SPATIAL_ERROR_MESSAGE =
+  'The UTM coordinates must be within 10 m of the linear trail or inside the polygon for this recreation resource. Please verify the UTM values and try again.';
 
 /**
  * Hook encapsulating form state and submission for the RecResource geospatial edit form.
@@ -31,6 +32,16 @@ export const useEditGeospatialForm = (
   const navigate = useNavigate();
   const updateGeospatial = useUpdateRecreationResourceGeospatial();
 
+  type GeospatialEditUpdateDto = {
+    newFeatures: [];
+    amendedFeatures: [];
+    retiredFeatures: [];
+    utm_zone?: number;
+    utm_easting?: number;
+    utm_northing?: number;
+    right_of_way_m?: number;
+  };
+
   const defaultValues = useMemo<EditResourceGeospatialFormData>(() => {
     const source: Partial<RecreationResourceGeospatialDto> =
       geospatialData ?? {};
@@ -39,6 +50,7 @@ export const useEditGeospatialForm = (
       utm_zone: source.utm_zone,
       utm_easting: source.utm_easting,
       utm_northing: source.utm_northing,
+      right_of_way_m: source.right_of_way_m,
     } as EditResourceGeospatialFormData;
   }, [geospatialData]);
 
@@ -47,7 +59,8 @@ export const useEditGeospatialForm = (
   const form = useForm<EditResourceGeospatialFormData>({
     resolver: zodResolver(schema),
     defaultValues,
-    mode: 'onChange',
+    mode: 'onSubmit',
+    reValidateMode: 'onSubmit',
   });
 
   const {
@@ -55,7 +68,14 @@ export const useEditGeospatialForm = (
     control,
     formState: { isDirty, errors, isSubmitting },
     reset,
+    setError,
+    clearErrors,
   } = form;
+
+  // Keep form in sync when geospatialData arrives (e.g. after initial render)
+  useEffect(() => {
+    reset(defaultValues);
+  }, [defaultValues, reset]);
 
   const onSubmit = async (
     data: EditResourceGeospatialFormData,
@@ -65,24 +85,56 @@ export const useEditGeospatialForm = (
       return undefined;
     }
 
-    const dto: Partial<UpdateRecreationResourceGeospatialDto> = {};
-
     const toNumberOrUndefined = (n?: number) =>
       typeof n === 'number' && !Number.isNaN(n) ? n : undefined;
 
     const zone = toNumberOrUndefined(data.utm_zone);
     const easting = toNumberOrUndefined(data.utm_easting);
     const northing = toNumberOrUndefined(data.utm_northing);
+    const rightOfWay = toNumberOrUndefined(data.right_of_way_m);
 
-    if (zone !== undefined) dto.utm_zone = zone;
-    if (easting !== undefined) dto.utm_easting = easting;
-    if (northing !== undefined) dto.utm_northing = northing;
+    const finalZone = zone ?? geospatialData?.utm_zone ?? undefined;
+    const finalEasting = easting ?? geospatialData?.utm_easting ?? undefined;
+    const finalNorthing = northing ?? geospatialData?.utm_northing ?? undefined;
+
+    // ── Front-end spatial validation ─────────────────────────────────────────
+    if (
+      finalZone !== undefined &&
+      finalEasting !== undefined &&
+      finalNorthing !== undefined
+    ) {
+      const isValid = validateUtmAgainstSpatialFeatures(
+        finalZone,
+        finalEasting,
+        finalNorthing,
+        geospatialData?.spatial_feature_geometry,
+      );
+
+      if (!isValid) {
+        setError('root', {
+          type: 'utm_spatial',
+          message: UTM_SPATIAL_ERROR_MESSAGE,
+        });
+        return undefined;
+      }
+    }
+
+    clearErrors('root');
+
+    const dto: GeospatialEditUpdateDto = {
+      newFeatures: [],
+      amendedFeatures: [],
+      retiredFeatures: [],
+      ...(zone !== undefined ? { utm_zone: zone } : {}),
+      ...(easting !== undefined ? { utm_easting: easting } : {}),
+      ...(northing !== undefined ? { utm_northing: northing } : {}),
+      ...(rightOfWay !== undefined ? { right_of_way_m: rightOfWay } : {}),
+    };
 
     try {
       const returned = await updateGeospatial.mutateAsync({
         recResourceId,
-        updateRecreationResourceGeospatialDto:
-          dto as UpdateRecreationResourceGeospatialDto,
+        updateRecreationResourceGeospatialDto: dto as any,
       });
 
       addSuccessNotification('Geospatial data updated successfully.');

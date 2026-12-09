@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi, beforeEach } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SearchResultsTable } from '@/pages/search/components/SearchResultsTable';
 import { AdminSearchResultRow } from '@/pages/search/types';
 
@@ -43,8 +43,6 @@ describe('SearchResultsTable', () => {
       feeType: 'Reservable, Has fees',
       definedCampsites: '3',
       closestCommunity: 'Hope',
-      status: 'Open',
-      statusCode: 1,
       visible: true,
       publicAccessStatus: null,
     },
@@ -52,31 +50,14 @@ describe('SearchResultsTable', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    // Default to no feature-flag access, matching production behaviour with no
-    // AuthContext provider. The public access status column stays hidden.
-    mockUseAuthorizations.mockReturnValue({ canViewFeatureFlag: false });
+    mockUseAuthorizations.mockReturnValue({ isSuperAdmin: true });
   });
 
-  it('hides the public access status column without feature-flag access', () => {
-    render(
-      <SearchResultsTable
-        rows={rows}
-        visibleColumns={['rec_resource_id', 'public_access_status']}
-        sort="name:asc"
-        pagination={createPagination()}
-        isLoading={false}
-        onSortChange={vi.fn()}
-      />,
-    );
-
-    expect(
-      screen.queryByRole('button', { name: /sort by public access status/i }),
-    ).not.toBeInTheDocument();
+  afterEach(() => {
+    vi.unstubAllEnvs();
   });
 
-  it('renders the public access status as a badge when feature-flag access is granted', () => {
-    mockUseAuthorizations.mockReturnValue({ canViewFeatureFlag: true });
-
+  it('renders the public access status as a badge', () => {
     render(
       <SearchResultsTable
         rows={[{ ...rows[0], publicAccessStatus: 'Closed' }]}
@@ -94,8 +75,6 @@ describe('SearchResultsTable', () => {
   });
 
   it('falls back to an Open badge when the public access status is null', () => {
-    mockUseAuthorizations.mockReturnValue({ canViewFeatureFlag: true });
-
     render(
       <SearchResultsTable
         rows={[{ ...rows[0], publicAccessStatus: null }]}
@@ -119,7 +98,6 @@ describe('SearchResultsTable', () => {
           'name',
           'defined_campsites',
           'closest_community',
-          'status',
         ]}
         sort="name:asc"
         pagination={createPagination()}
@@ -141,32 +119,11 @@ describe('SearchResultsTable', () => {
       screen.getByRole('button', { name: /sort by closest community/i }),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole('button', { name: /sort by status/i }),
-    ).toBeInTheDocument();
-    expect(
       screen.queryByRole('columnheader', { name: 'Type' }),
     ).not.toBeInTheDocument();
     expect(screen.getByText('Blue Lake')).toBeInTheDocument();
     expect(screen.getByText('3')).toBeInTheDocument();
     expect(screen.getByText('Hope')).toBeInTheDocument();
-    expect(screen.getByText('Open')).toBeInTheDocument();
-  });
-
-  it('renders status as a badge in the status column', () => {
-    render(
-      <SearchResultsTable
-        rows={rows}
-        visibleColumns={['rec_resource_id', 'status']}
-        sort="name:asc"
-        pagination={createPagination()}
-        isLoading={false}
-        onSortChange={vi.fn()}
-      />,
-    );
-
-    const statusCell = screen.getByText('Open');
-    expect(statusCell.tagName).toBe('SPAN');
-    expect(statusCell).toHaveClass('custom-badge');
   });
 
   it('emits the next sort when a sortable header is clicked', async () => {
@@ -229,26 +186,6 @@ describe('SearchResultsTable', () => {
     await user.click(screen.getByRole('button', { name: /sort by type/i }));
 
     expect(onSortChange).toHaveBeenCalledWith('type:asc');
-  });
-
-  it('emits the next sort for status', async () => {
-    const user = userEvent.setup();
-    const onSortChange = vi.fn();
-
-    render(
-      <SearchResultsTable
-        rows={rows}
-        visibleColumns={['rec_resource_id', 'status']}
-        sort="name:asc"
-        pagination={createPagination()}
-        isLoading={false}
-        onSortChange={onSortChange}
-      />,
-    );
-
-    await user.click(screen.getByRole('button', { name: /sort by status/i }));
-
-    expect(onSortChange).toHaveBeenCalledWith('status:asc');
   });
 
   it('renders a blank defined campsites cell when the count is zero', () => {

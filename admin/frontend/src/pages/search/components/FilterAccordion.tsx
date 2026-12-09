@@ -3,6 +3,8 @@ import { Button, Col, Form, Row, Stack } from 'react-bootstrap';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faFilter } from '@fortawesome/free-solid-svg-icons';
 import { CheckboxDropdownField } from '@/components/form';
+import { HelpIcon } from '@/components/help-icon';
+import { getPublicAccessStatusHelpText } from '@/utils/publicAccessStatusHelpText';
 import {
   ADMIN_SEARCH_MULTISELECT_FILTER_FIELDS,
   EMPTY_ADMIN_SEARCH_FILTERS,
@@ -12,7 +14,6 @@ import { useAdminSearchController } from '@/pages/search/hooks/useAdminSearchCon
 import { AdminSearchRouteState } from '@/pages/search/types';
 import './FilterAccordion.scss';
 import { capitalizeWords } from '@shared/utils/capitalizeWords';
-import { useAuthorizations } from '@/hooks/useAuthorizations';
 
 type FilterAccordionControllerProps = Pick<
   ReturnType<typeof useAdminSearchController>,
@@ -22,9 +23,9 @@ type FilterAccordionControllerProps = Pick<
   | 'typeOptions'
   | 'districtOptions'
   | 'activityOptions'
-  | 'statusOptions'
   | 'accessOptions'
   | 'closestCommunityOptions'
+  | 'visibleOnWebsiteOptions'
   | 'establishedOptions'
   | 'publicAccessStatusOptions'
   | 'recStatusOptions'
@@ -48,9 +49,9 @@ const getEditableFilters = (
   type: state.type,
   district: state.district,
   activities: state.activities,
-  status: state.status,
   access: state.access,
   closestCommunity: state.closestCommunity,
+  visibleOnWebsite: state.visibleOnWebsite,
   establishment_date_from: state.establishment_date_from,
   establishment_date_to: state.establishment_date_to,
   established: state.established,
@@ -68,7 +69,6 @@ export function FilterAccordion({
   controller,
   showTrigger = true,
 }: Readonly<FilterAccordionProps>) {
-  const { canViewFeatureFlag } = useAuthorizations();
   const {
     isFilterPanelOpen: isOpen,
     closeFilterPanel: onClose,
@@ -76,9 +76,9 @@ export function FilterAccordion({
     typeOptions,
     districtOptions,
     activityOptions,
-    statusOptions,
     accessOptions,
     closestCommunityOptions,
+    visibleOnWebsiteOptions,
     establishedOptions,
     publicAccessStatusOptions,
     recStatusOptions,
@@ -90,8 +90,8 @@ export function FilterAccordion({
     typeOptions,
     districtOptions,
     activityOptions,
-    statusOptions,
     accessOptions,
+    visibleOnWebsiteOptions,
     establishedOptions,
     closestCommunityOptions: (closestCommunityOptions ?? []).map((item) => ({
       ...item,
@@ -132,13 +132,6 @@ export function FilterAccordion({
         <div className="filters__panel mb-3">
           <Row className="g-3">
             {ADMIN_SEARCH_MULTISELECT_FILTER_FIELDS.map((field) => {
-              if (
-                'isFeatureFlagged' in field &&
-                field.isFeatureFlagged &&
-                !canViewFeatureFlag
-              ) {
-                return null;
-              }
               const options =
                 filterOptionsByKey[
                   field.optionsKey as keyof typeof filterOptionsByKey
@@ -175,12 +168,28 @@ export function FilterAccordion({
                   </Col>
                 );
               }
+              const label =
+                field.key === 'publicAccessStatus' ? (
+                  <span className="d-inline-flex align-items-center flex-wrap gap-1">
+                    <span>{field.label}</span>
+                    <HelpIcon
+                      id="public-access-status-help"
+                      text={getPublicAccessStatusHelpText()}
+                    />
+                  </span>
+                ) : (
+                  field.label
+                );
               return (
                 <Col key={field.key} md={6} xl={3}>
                   <Form.Group controlId={field.controlId}>
-                    <Form.Label>{field.label}</Form.Label>
+                    <Form.Label>{label}</Form.Label>
                     <CheckboxDropdownField
-                      label={field.label}
+                      label={
+                        field.key === 'publicAccessStatus'
+                          ? 'Select public access status'
+                          : field.label
+                      }
                       items={typedOptions.flatMap((option) =>
                         option.id
                           ? [{ value: option.id, label: option.label }]
@@ -266,9 +275,9 @@ export function FilterAccordion({
                     type: draft.type,
                     district: draft.district,
                     activities: draft.activities,
-                    status: draft.status,
                     access: draft.access,
                     closestCommunity: draft.closestCommunity,
+                    visibleOnWebsite: draft.visibleOnWebsite,
                     establishment_date_from: draft.establishment_date_from,
                     establishment_date_to: draft.establishment_date_to,
                     established: draft.established,
@@ -305,7 +314,10 @@ export function FilterAccordion({
             onClick={onToggle}
             className="d-flex align-items-center gap-2"
           >
-            <FontAwesomeIcon icon={faFilter} className="d-none d-sm-inline" />
+            <FontAwesomeIcon
+              icon={faFilter as any}
+              className="d-none d-sm-inline"
+            />
             Filters
           </Button>
         </div>

@@ -12,9 +12,29 @@ describe('useAuthorizations', () => {
     expect(result.current).toEqual({
       canView: true,
       canEdit: false,
-      canViewFeatureFlag: false,
-      canEditFeatureFlag: false,
+      canDelete: false,
       isSuperAdmin: false,
+      canViewSensitiveInfo: true,
+      canViewAdjudicationReports: true,
+      canViewPartnerSensitiveInfo: true,
+      canManagePartners: false,
+    });
+  });
+
+  it('idir-viewer role', () => {
+    const { result } = renderHook(() => useAuthorizations(), {
+      wrapper: createAuthWrapper(['rst-idir-viewer']),
+    });
+
+    expect(result.current).toEqual({
+      canView: true,
+      canEdit: false,
+      canDelete: false,
+      isSuperAdmin: false,
+      canViewSensitiveInfo: false,
+      canViewAdjudicationReports: false,
+      canViewPartnerSensitiveInfo: false,
+      canManagePartners: false,
     });
   });
 
@@ -26,9 +46,12 @@ describe('useAuthorizations', () => {
     expect(result.current).toEqual({
       canView: true,
       canEdit: true,
-      canViewFeatureFlag: false,
-      canEditFeatureFlag: false,
+      canDelete: true,
       isSuperAdmin: false,
+      canViewSensitiveInfo: true,
+      canViewAdjudicationReports: true,
+      canViewPartnerSensitiveInfo: true,
+      canManagePartners: false,
     });
   });
 
@@ -40,65 +63,12 @@ describe('useAuthorizations', () => {
     expect(result.current).toEqual({
       canView: true,
       canEdit: true,
-      canViewFeatureFlag: false,
-      canEditFeatureFlag: false,
+      canDelete: true,
       isSuperAdmin: true,
-    });
-  });
-
-  it('developer role only', () => {
-    const { result } = renderHook(() => useAuthorizations(), {
-      wrapper: createAuthWrapper(['rst-developer']),
-    });
-
-    expect(result.current).toEqual({
-      canView: false,
-      canEdit: false,
-      canViewFeatureFlag: false,
-      canEditFeatureFlag: false,
-      isSuperAdmin: false,
-    });
-  });
-
-  it('viewer + developer roles', () => {
-    const { result } = renderHook(() => useAuthorizations(), {
-      wrapper: createAuthWrapper(['rst-viewer', 'rst-developer']),
-    });
-
-    expect(result.current).toEqual({
-      canView: true,
-      canEdit: false,
-      canViewFeatureFlag: true,
-      canEditFeatureFlag: false,
-      isSuperAdmin: false,
-    });
-  });
-
-  it('admin + developer roles', () => {
-    const { result } = renderHook(() => useAuthorizations(), {
-      wrapper: createAuthWrapper(['rst-admin', 'rst-developer']),
-    });
-
-    expect(result.current).toEqual({
-      canView: true,
-      canEdit: true,
-      canViewFeatureFlag: true,
-      canEditFeatureFlag: true,
-      isSuperAdmin: false,
-    });
-  });
-
-  it('super-admin + developer roles', () => {
-    const { result } = renderHook(() => useAuthorizations(), {
-      wrapper: createAuthWrapper(['rst-super-admin', 'rst-developer']),
-    });
-
-    expect(result.current).toEqual({
-      canView: true,
-      canEdit: true,
-      canViewFeatureFlag: true,
-      canEditFeatureFlag: true,
-      isSuperAdmin: true,
+      canViewSensitiveInfo: true,
+      canViewAdjudicationReports: true,
+      canViewPartnerSensitiveInfo: true,
+      canManagePartners: true,
     });
   });
 });

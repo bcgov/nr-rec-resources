@@ -12,7 +12,6 @@ describe('buildAdminSearchRequest', () => {
     expect(result.type).toBeUndefined();
     expect(result.district).toBeUndefined();
     expect(result.activities).toBeUndefined();
-    expect(result.status).toBeUndefined();
     expect(result.access).toBeUndefined();
     expect(result.closestCommunity).toBeUndefined();
     expect(result.publicAccessStatus).toBeUndefined();
@@ -70,13 +69,12 @@ describe('buildAdminSearchRequest', () => {
     expect(result.q).toBeUndefined();
   });
 
-  it('passes non-empty type, district, activities, status, access, closestCommunity', () => {
+  it('passes non-empty type, district, activities, access, closestCommunity', () => {
     const result = buildAdminSearchRequest({
       ...DEFAULT_ADMIN_SEARCH_STATE,
       type: ['RTR'],
       district: ['D1'],
       activities: ['8'],
-      status: ['1'],
       access: ['W'],
       closestCommunity: ['WHISTLER'],
     });
@@ -84,7 +82,6 @@ describe('buildAdminSearchRequest', () => {
     expect(result.type).toEqual(['RTR']);
     expect(result.district).toEqual(['D1']);
     expect(result.activities).toEqual(['8']);
-    expect(result.status).toEqual(['1']);
     expect(result.access).toEqual(['W']);
     expect(result.closestCommunity).toEqual(['WHISTLER']);
   });
@@ -100,6 +97,31 @@ describe('buildAdminSearchRequest', () => {
     expect(result.established).toBe('yes');
     expect(result.establishmentDateFrom).toBe('2020-01-01');
     expect(result.establishmentDateTo).toBe('2021-12-31');
+  });
+
+  it('maps visibleOnWebsite to displayOnPublicSite boolean arrays', () => {
+    const visibleResult = buildAdminSearchRequest({
+      ...DEFAULT_ADMIN_SEARCH_STATE,
+      visibleOnWebsite: 'visible',
+    });
+    const hiddenResult = buildAdminSearchRequest({
+      ...DEFAULT_ADMIN_SEARCH_STATE,
+      visibleOnWebsite: 'hidden',
+    });
+
+    expect(visibleResult.displayOnPublicSite).toEqual([true]);
+    expect(hiddenResult.displayOnPublicSite).toEqual([false]);
+  });
+
+  it('omits displayOnPublicSite when visibleOnWebsite is missing or unmapped', () => {
+    const missingResult = buildAdminSearchRequest(DEFAULT_ADMIN_SEARCH_STATE);
+    const unmappedResult = buildAdminSearchRequest({
+      ...DEFAULT_ADMIN_SEARCH_STATE,
+      visibleOnWebsite: 'unexpected' as any,
+    });
+
+    expect(missingResult.displayOnPublicSite).toBeUndefined();
+    expect(unmappedResult.displayOnPublicSite).toBeUndefined();
   });
 
   it('builds query options that call the admin search API with the mapped request', async () => {
@@ -128,7 +150,6 @@ describe('buildAdminSearchRequest', () => {
         type: undefined,
         district: undefined,
         activities: undefined,
-        status: undefined,
         access: undefined,
         closestCommunity: undefined,
         establishmentDateFrom: undefined,
@@ -146,7 +167,6 @@ describe('buildAdminSearchRequest', () => {
       type: undefined,
       district: undefined,
       activities: undefined,
-      status: undefined,
       access: undefined,
       closestCommunity: undefined,
       establishmentDateFrom: undefined,
@@ -159,5 +179,30 @@ describe('buildAdminSearchRequest', () => {
     expect(options.staleTime).toBe(30_000);
     expect(options.retry(0, { response: { status: 500 } } as any)).toBe(true);
     expect(options.retry(2, { response: { status: 500 } } as any)).toBe(false);
+  });
+
+  it('tracks each search in matomo with the request and result count', async () => {
+    window._paq = [];
+    const apiClient = {
+      searchRecreationResources: vi
+        .fn()
+        .mockResolvedValue({ data: [], total: 3 }),
+    };
+    const search = { ...DEFAULT_ADMIN_SEARCH_STATE, q: 'cabin' };
+
+    try {
+      await getAdminSearchQueryOptions(apiClient as any, search).queryFn();
+
+      expect(window._paq).toEqual([
+        [
+          'trackSiteSearch',
+          JSON.stringify(buildAdminSearchRequest(search)),
+          'Search and filter query',
+          3,
+        ],
+      ]);
+    } finally {
+      delete window._paq;
+    }
   });
 });

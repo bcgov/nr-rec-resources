@@ -95,8 +95,6 @@ describe('PhotoDetailsModal', () => {
     mockUseAuthorizations.mockReturnValue({
       canView: true,
       canEdit: true,
-      canViewFeatureFlag: false,
-      canEditFeatureFlag: false,
     });
     resetStore();
   });
@@ -198,7 +196,10 @@ describe('PhotoDetailsModal', () => {
 
     const downloadBtn = screen.getByText('Download');
     fireEvent.click(downloadBtn);
-    expect(mockDownloadMutate).toHaveBeenCalledWith({ file: mockImage });
+    expect(mockDownloadMutate).toHaveBeenCalledWith({
+      file: mockImage,
+      recResourceId: 'RES-001',
+    });
   });
 
   it('renders edit button', () => {
@@ -215,8 +216,6 @@ describe('PhotoDetailsModal', () => {
       {
         canView: true,
         canEdit: true,
-        canViewFeatureFlag: false,
-        canEditFeatureFlag: false,
       },
       false,
     ],
@@ -225,8 +224,6 @@ describe('PhotoDetailsModal', () => {
       {
         canView: true,
         canEdit: false,
-        canViewFeatureFlag: false,
-        canEditFeatureFlag: false,
       },
       true,
     ],

@@ -45,6 +45,22 @@ describe('Contact component', () => {
     expect(operatorLabel).toBeInTheDocument();
   });
 
+  it('renders at most one operator row', async () => {
+    // The API returns a single partner, so the section never renders more
+    // than one row.
+    await renderContact({ siteOperator });
+
+    expect(screen.getByText(/Site Operator Name/)).toBeInTheDocument();
+    expect(screen.getAllByTestId('operator-result')).toHaveLength(1);
+  });
+
+  it('renders no partner row when the resource has none', async () => {
+    await renderContact({ siteOperator: null });
+
+    expect(screen.queryByTestId('operator-result')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Site operator/)).not.toBeInTheDocument();
+  });
+
   it('renders loading state', async () => {
     await renderContact({ isLoading: true });
     const loadingMessage = screen.getByText('Loading ...');

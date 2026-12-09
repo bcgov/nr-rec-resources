@@ -1,7 +1,14 @@
 import { VersioningType } from '@nestjs/common';
+import { ApiMetricsService } from '@shared/api/api-metrics/api-metrics.service';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AUTH_STRATEGY } from '@/auth';
 import { ACT_API_TAG } from '@/act/act.constants';
+import { AppConfigService } from '@/app-config/app-config.service';
+
+const jsonMiddleware = vi.fn();
+const urlencodedMiddleware = vi.fn();
+const jsonMock = vi.fn(() => jsonMiddleware);
+const urlencodedMock = vi.fn(() => urlencodedMiddleware);
 
 const helmetMiddleware = vi.fn();
 const helmetMock = vi.fn(() => helmetMiddleware);
@@ -27,6 +34,10 @@ const appMock = {
 
 const createDocumentMock = vi.fn();
 const setupSwaggerMock = vi.fn();
+const swaggerActTokenProxyHandler = vi.fn();
+const createSwaggerActTokenProxyHandlerMock = vi.fn(
+  () => swaggerActTokenProxyHandler,
+);
 
 const builderMocks = {
   setTitle: vi.fn(),
@@ -41,6 +52,11 @@ vi.mock('helmet', () => ({
   default: helmetMock,
 }));
 
+vi.mock('express', () => ({
+  json: jsonMock,
+  urlencoded: urlencodedMock,
+}));
+
 vi.mock('@/common/logger.config', () => ({
   customLogger: { log: vi.fn() },
 }));
@@ -51,6 +67,10 @@ vi.mock('@/config/global-validation-pipe.config', () => ({
 
 vi.mock('@/common/filters/all-exceptions.filter', () => ({
   AllExceptionsFilter: class MockAllExceptionsFilter {},
+}));
+
+vi.mock('@/config/swagger-act-token-proxy.config', () => ({
+  createSwaggerActTokenProxyHandler: createSwaggerActTokenProxyHandlerMock,
 }));
 
 vi.mock('@nestjs/core', async () => {
@@ -119,10 +139,29 @@ describe('bootstrap', () => {
     const app = await bootstrap();
 
     expect(helmetMock).toHaveBeenCalledTimes(1);
+    expect(helmetMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        contentSecurityPolicy: expect.objectContaining({
+          directives: expect.objectContaining({
+            connectSrc: ["'self'"],
+          }),
+        }),
+      }),
+    );
     expect(appMock.use).toHaveBeenCalledWith(helmetMiddleware);
+    expect(jsonMock).toHaveBeenCalledWith({ limit: '50mb' });
+    expect(urlencodedMock).toHaveBeenCalledWith({
+      extended: true,
+      limit: '50mb',
+    });
+    expect(appMock.use).toHaveBeenCalledWith(jsonMiddleware);
+    expect(appMock.use).toHaveBeenCalledWith(urlencodedMiddleware);
+    expect(createSwaggerActTokenProxyHandlerMock).toHaveBeenCalledWith(
+      'https://test-keycloak.example.com/auth/realms/test-realm/protocol/openid-connect/token',
+    );
     expect(appMock.use).toHaveBeenCalledWith(
       '/api/docs/oauth2/token',
-      expect.any(Function),
+      swaggerActTokenProxyHandler,
     );
     expect(appMock.enableCors).toHaveBeenCalledTimes(1);
     expect(appMock.set).toHaveBeenCalledWith('trust proxy', 1);
@@ -137,7 +176,9 @@ describe('bootstrap', () => {
       prefix: 'v',
     });
 
-    expect(appMock.get).toHaveBeenCalledTimes(1);
+    expect(appMock.get).toHaveBeenCalledTimes(2);
+    expect(appMock.get).toHaveBeenCalledWith(AppConfigService);
+    expect(appMock.get).toHaveBeenCalledWith(ApiMetricsService);
 
     expect(builderMocks.setTitle).toHaveBeenCalledWith(
       'Recreation Sites and Trails BC Admin API',
@@ -199,5 +240,5 @@ describe('bootstrap', () => {
     );
 
     expect(app).toBe(appMock);
-  });
+  }, 15_000);
 });

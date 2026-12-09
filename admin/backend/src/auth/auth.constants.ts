@@ -8,12 +8,27 @@ export enum RecreationResourceAuthRole {
   RST_ADMIN = 'rst-admin',
   RST_VIEWER = 'rst-viewer',
   /**
+   * Read-only role automatically assigned to any user who authenticates with
+   * a valid IDIR account and holds no other RST role.
+   *
+   * This role restricts access to sensitive information:
+   *  - Client / agreement-holder details (except the client name shown publicly)
+   *  - Estimated and actual repair costs
+   */
+  RST_IDIR_VIEWER = 'rst-idir-viewer',
+  /**
    * Service account role assigned (via CSS) to the Act integration client.
    * Act authenticates using the OAuth2 Client Credentials grant flow,
    * obtains a bearer token from CSS, and the token must carry this role
    * to access the Act CUD advisory endpoints.
    */
   ACT_SERVICE = 'test-act',
+  /**
+   * Service account role assigned (via CSS) to the SNCSC integration client.
+   * Intended for SNCSC-protected endpoints that use a dedicated OAuth2
+   * Client Credentials flow.
+   */
+  SNCSC_SERVICE = 'sncsc-int',
   RST_SUPER_ADMIN = 'rst-super-admin',
 }
 
@@ -40,6 +55,12 @@ export const AUTH_STRATEGY = {
    * CSS client provisioned for the BC Geographic Warehouse ingestion system.
    */
   BCGW_KEYCLOAK: 'bcgw-keycloak',
+  /**
+   * Passport strategy name used to authenticate the SNCSC integration.
+   * Tokens are issued via the OAuth2 Client Credentials grant flow from the
+   * CSS client provisioned for SNCSC.
+   */
+  SNCSC_KEYCLOAK: 'sncsc-keycloak',
 } as const;
 
 // Environment variable keys

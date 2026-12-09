@@ -33,7 +33,6 @@ vi.mock('@/hooks/useAuthorizations', () => ({
   ROLES: {
     VIEWER: 'rst-viewer',
     ADMIN: 'rst-admin',
-    DEVELOPER: 'rst-developer',
   },
   useAuthorizations: () => mockUseAuthorizations(),
 }));
@@ -50,8 +49,6 @@ describe('RecResourceActivitiesSection', () => {
     mockUseAuthorizations.mockReturnValue({
       canView: true,
       canEdit: true,
-      canViewFeatureFlag: true,
-      canEditFeatureFlag: true,
     });
 
     vi.mocked(useParams).mockReturnValue({
@@ -129,7 +126,7 @@ describe('RecResourceActivitiesSection', () => {
     expect(editLink).toHaveTextContent('Edit');
     expect(editLink).toHaveAttribute(
       'href',
-      '/rec-resource/test-resource-123/activities-features/edit',
+      '/rec-resource/test-resource-123/activities-and-features/edit',
     );
   });
 

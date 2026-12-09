@@ -1,9 +1,11 @@
 import { plainToClass, Transform } from 'class-transformer';
 import {
+  IsBooleanString,
   IsNotEmpty,
   IsOptional,
   IsString,
   IsUrl,
+  ValidateIf,
   validateSync,
 } from 'class-validator';
 
@@ -61,10 +63,51 @@ export class EnvironmentVariables {
   @IsString()
   BCGW_CSS_CLIENT_ID?: string;
 
+  @IsOptional()
+  @IsString()
+  SNCSC_CSS_CLIENT_ID?: string;
+
+  @IsOptional()
+  @IsString()
+  SNCSC_INTEGRATION_CLIENT_ID?: string;
+
+  @IsOptional()
+  @IsString()
+  SNCSC_INTEGRATION_CLIENT_SECRET?: string;
+
+  @IsOptional()
+  @IsString()
+  SNCSC_DM_CLIENT_ID?: string;
+
+  @IsOptional()
+  @IsString()
+  SNCSC_DM_CLIENT_SECRET?: string;
+
+  @IsOptional()
+  @IsUrl({ require_tld: false })
+  SNCSC_BASE_URL?: string;
+
+  @IsOptional()
+  @IsUrl({ require_tld: false })
+  SNCSC_TOKEN_URL?: string;
+
+  // Forest Client API configuration
+  @IsUrl({ require_tld: false })
+  @IsNotEmpty()
+  FOREST_CLIENT_API_URL: string;
+
+  @IsString()
+  @IsNotEmpty()
+  FOREST_CLIENT_API_KEY: string;
+
   // AWS S3 configuration
   @IsString()
   @IsNotEmpty()
   ESTABLISHMENT_ORDER_DOCS_BUCKET: string;
+
+  @IsString()
+  @IsNotEmpty()
+  EXHIBIT_A_DOCS_BUCKET: string;
 
   @IsString()
   @IsNotEmpty()
@@ -77,6 +120,15 @@ export class EnvironmentVariables {
   @IsString()
   @IsNotEmpty()
   RST_STORAGE_CONSENT_FORMS_BUCKET: string;
+
+  // BCGW layer exports written to S3 by the scheduled export job. Only required
+  // when that job is enabled, so an environment that does not run it (e2e, local
+  // dev without S3) still boots. The BCGW endpoints report themselves
+  // unavailable when it is unset.
+  @ValidateIf((env: EnvironmentVariables) => env.BCGW_EXPORT_ENABLED === 'true')
+  @IsString()
+  @IsNotEmpty()
+  BCGW_EXPORTS_BUCKET?: string;
 
   @IsString()
   @IsNotEmpty()
@@ -91,6 +143,37 @@ export class EnvironmentVariables {
   @IsString()
   @IsNotEmpty()
   RST_STORAGE_CLOUDFRONT_URL: string;
+
+  // BCGW export schedule. Disabled by default so local dev and tests do not
+  // run the job on boot; trigger it manually via POST /api/v1/bcgw/export.
+  @IsOptional()
+  @IsBooleanString()
+  BCGW_EXPORT_ENABLED?: string;
+
+  @IsOptional()
+  @IsString()
+  BCGW_EXPORT_CRON?: string;
+
+  // FTA map service integration
+  @IsOptional()
+  @IsString()
+  CFG_FTA_MAP_SERVICE?: string;
+
+  @IsOptional()
+  @IsString()
+  CFG_FTA_ARC_GIS_SERVERS?: string;
+
+  @IsOptional()
+  @IsString()
+  CFG_OPERATIONAL_LAYER_LIST_URL?: string;
+
+  @IsOptional()
+  @IsString()
+  CFG_FTA_ARC_IMS_SERVER?: string;
+
+  @IsOptional()
+  @IsString()
+  CFG_SDE_RENDER_AGENT_SERVER?: string;
 }
 
 export function validate(config: Record<string, unknown>) {

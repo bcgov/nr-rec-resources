@@ -77,9 +77,63 @@ export class AppConfigService {
     return this.configService.get('BCGW_CSS_CLIENT_ID', { infer: true }) ?? '';
   }
 
+  get sncscCssClientId(): string {
+    return this.configService.get('SNCSC_CSS_CLIENT_ID', { infer: true }) ?? '';
+  }
+
+  get sncscIntegrationClientId(): string {
+    return (
+      this.configService.get('SNCSC_INTEGRATION_CLIENT_ID', {
+        infer: true,
+      }) ?? ''
+    );
+  }
+
+  get sncscIntegrationClientSecret(): string {
+    return (
+      this.configService.get('SNCSC_INTEGRATION_CLIENT_SECRET', {
+        infer: true,
+      }) ?? ''
+    );
+  }
+
+  get sncscDmClientId(): string {
+    return this.configService.get('SNCSC_DM_CLIENT_ID', { infer: true }) ?? '';
+  }
+
+  get sncscDmClientSecret(): string {
+    return (
+      this.configService.get('SNCSC_DM_CLIENT_SECRET', {
+        infer: true,
+      }) ?? ''
+    );
+  }
+
+  get sncscBaseUrl(): string {
+    return this.configService.get('SNCSC_BASE_URL', { infer: true }) ?? '';
+  }
+
+  get sncscTokenUrl(): string {
+    return this.configService.get('SNCSC_TOKEN_URL', { infer: true }) ?? '';
+  }
+
+  get forestClientApiUrl(): string {
+    return this.configService.get('FOREST_CLIENT_API_URL', { infer: true })!;
+  }
+
+  get forestClientApiKey(): string {
+    return this.configService.get('FOREST_CLIENT_API_KEY', { infer: true })!;
+  }
+
   // AWS S3 Configuration
   get establishmentOrderDocsBucket(): string {
     return this.configService.get('ESTABLISHMENT_ORDER_DOCS_BUCKET', {
+      infer: true,
+    })!;
+  }
+
+  get exhibitADocsBucket(): string {
+    return this.configService.get('EXHIBIT_A_DOCS_BUCKET', {
       infer: true,
     })!;
   }
@@ -102,6 +156,13 @@ export class AppConfigService {
     })!;
   }
 
+  /** Unset when this environment does not run the BCGW export job. */
+  get bcgwExportsBucket(): string | undefined {
+    return this.configService.get('BCGW_EXPORTS_BUCKET', {
+      infer: true,
+    });
+  }
+
   get awsRegion(): string {
     return this.configService.get('AWS_REGION', {
       infer: true,
@@ -119,5 +180,54 @@ export class AppConfigService {
     return this.configService.get('RST_STORAGE_CLOUDFRONT_URL', {
       infer: true,
     })!;
+  }
+
+  // BCGW export job
+  get bcgwExportEnabled(): boolean {
+    return (
+      this.configService.get('BCGW_EXPORT_ENABLED', { infer: true }) === 'true'
+    );
+  }
+
+  get bcgwExportCron(): string {
+    return (
+      this.configService.get('BCGW_EXPORT_CRON', { infer: true }) ??
+      '*/15 * * * *'
+    );
+  }
+
+  // FTA map export integration
+  get ftaMapService(): string {
+    return this.configService.get('CFG_FTA_MAP_SERVICE', { infer: true }) ?? '';
+  }
+
+  get ftaArcGisServersTemplate(): string {
+    return (
+      this.configService.get('CFG_FTA_ARC_GIS_SERVERS', { infer: true }) ?? ''
+    );
+  }
+
+  get ftaOperationalLayerListUrl(): string {
+    return (
+      this.configService.get('CFG_OPERATIONAL_LAYER_LIST_URL', {
+        infer: true,
+      }) ?? '/xml/fta_osdb_report_layers.xml'
+    );
+  }
+
+  get ftaArcImsServer(): string {
+    return (
+      this.configService.get('CFG_FTA_ARC_IMS_SERVER', {
+        infer: true,
+      }) ?? 'envux10.env.gov.bc.ca'
+    );
+  }
+
+  get sdeRenderAgentServer(): string {
+    return (
+      this.configService.get('CFG_SDE_RENDER_AGENT_SERVER', {
+        infer: true,
+      }) ?? 'BCGW-I.BCGOV'
+    );
   }
 }

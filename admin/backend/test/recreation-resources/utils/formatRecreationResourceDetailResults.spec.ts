@@ -57,6 +57,11 @@ const baseResource = {
     { recreation_structure_code: { description: 'Toilet' } },
     { recreation_structure_code: { description: 'Table' } },
   ],
+  act_advisories_flat: [{ access_status_grouplabel: 'Open' }],
+  recreation_user_days_code_rel: {
+    description: '1000 - 5000',
+    recreation_user_days_code: '1K',
+  },
 };
 
 const mockGeometryResult = [
@@ -69,6 +74,28 @@ const mockGeometryResult = [
 ];
 
 describe('formatRecreationResourceDetailResults', () => {
+  it('prefers active map-feature type over type-view value', () => {
+    const input = {
+      ...baseResource,
+      recreation_resource_type_view_admin: [
+        { description: 'Recreation Reserve', rec_resource_type_code: 'RR' },
+      ],
+      recreation_map_feature: [
+        {
+          recreation_resource_type_code: {
+            description: 'Recreation Site',
+            rec_resource_type_code: 'SIT',
+          },
+        },
+      ],
+    };
+
+    const result = formatRecreationResourceDetailResults(input as any, []);
+
+    expect(result.rec_resource_type).toBe('Recreation Site');
+    expect(result.rec_resource_type_code).toBe('SIT');
+  });
+
   it('should format a fully populated resource (happy path)', () => {
     const input = {
       ...baseResource,
@@ -183,6 +210,7 @@ describe('formatRecreationResourceDetailResults', () => {
       _count: {},
       recreation_structure: undefined,
       recreation_district_code: undefined,
+      act_advisories_flat: [],
     };
 
     const result = formatRecreationResourceDetailResults(input as any, []);

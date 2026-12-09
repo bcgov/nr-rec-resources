@@ -358,7 +358,7 @@ export class RecreationResourceApi extends runtime.BaseAPI {
   }
 
   /**
-   * Find site operator by resource ID
+   * Find the publicly visible partner for a resource
    */
   async getSiteOperatorByIdRaw(
     requestParameters: GetSiteOperatorByIdRequest,
@@ -397,7 +397,7 @@ export class RecreationResourceApi extends runtime.BaseAPI {
   }
 
   /**
-   * Find site operator by resource ID
+   * Find the publicly visible partner for a resource
    */
   async getSiteOperatorById(
     requestParameters: GetSiteOperatorByIdRequest,

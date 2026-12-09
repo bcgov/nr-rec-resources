@@ -43,7 +43,22 @@ export interface FinalizeDocUploadRequestDto {
    * @memberof FinalizeDocUploadRequestDto
    */
   file_size: number;
+  /**
+   * Document type code (e.g. RM for Recreation Map, EA for Exhibit A). Defaults to RM.
+   * @type {string}
+   * @memberof FinalizeDocUploadRequestDto
+   */
+  doc_code?: FinalizeDocUploadRequestDtoDocCodeEnum;
 }
+
+/**
+ * @export
+ */
+export const FinalizeDocUploadRequestDtoDocCodeEnum = {
+  Rm: 'RM',
+} as const;
+export type FinalizeDocUploadRequestDtoDocCodeEnum =
+  (typeof FinalizeDocUploadRequestDtoDocCodeEnum)[keyof typeof FinalizeDocUploadRequestDtoDocCodeEnum];
 
 /**
  * Check if a given object implements the FinalizeDocUploadRequestDto interface.
@@ -77,6 +92,7 @@ export function FinalizeDocUploadRequestDtoFromJSONTyped(
     file_name: json['file_name'],
     extension: json['extension'],
     file_size: json['file_size'],
+    doc_code: json['doc_code'] == null ? undefined : json['doc_code'],
   };
 }
 
@@ -99,5 +115,6 @@ export function FinalizeDocUploadRequestDtoToJSONTyped(
     file_name: value['file_name'],
     extension: value['extension'],
     file_size: value['file_size'],
+    doc_code: value['doc_code'],
   };
 }

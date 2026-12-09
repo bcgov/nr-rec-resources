@@ -15,8 +15,6 @@ export const ADMIN_SEARCH_SORT_VALUES = [
   'fee:desc',
   'community:asc',
   'community:desc',
-  'status:asc',
-  'status:desc',
   'campsites:asc',
   'campsites:desc',
   'district:asc',
@@ -79,13 +77,13 @@ export const ADMIN_SEARCH_COLUMN_DEFINITIONS = [
   },
   {
     id: 'project_established_date',
-    label: 'Est Date',
+    label: 'Est date',
     resultKey: 'establishmentDate',
     sortKey: 'established_date',
   },
   {
     id: 'updated_at',
-    label: 'Last Updated',
+    label: 'Last updated',
     resultKey: 'updatedAt',
     sortKey: 'updated_at',
   },
@@ -97,7 +95,7 @@ export const ADMIN_SEARCH_COLUMN_DEFINITIONS = [
   },
   {
     id: 'file_status',
-    label: 'File Status',
+    label: 'File status',
     resultKey: 'recStatusCode',
     sortKey: 'file_status',
   },
@@ -106,12 +104,6 @@ export const ADMIN_SEARCH_COLUMN_DEFINITIONS = [
     label: 'Closest community',
     resultKey: 'closestCommunity',
     sortKey: 'community',
-  },
-  {
-    id: 'status',
-    label: 'Status',
-    resultKey: 'status',
-    sortKey: 'status',
   },
   {
     id: 'defined_campsites',
@@ -136,10 +128,6 @@ export const STICKY_COLUMN_IDS: AdminSearchColumnId[] = [
   'rec_resource_id',
   'name',
 ];
-
-export const FEATURE_FLAGGED_COLUMN_IDS = new Set<AdminSearchColumnId>([
-  'public_access_status',
-]);
 
 export const ADMIN_SEARCH_COLUMN_LABELS = Object.fromEntries(
   ADMIN_SEARCH_COLUMN_DEFINITIONS.map(({ id, label }) => [id, label]),

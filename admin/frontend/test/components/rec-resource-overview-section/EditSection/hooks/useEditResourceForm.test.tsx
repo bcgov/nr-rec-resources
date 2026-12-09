@@ -73,6 +73,10 @@ describe('useEditResourceForm', () => {
     recreation_access: [],
     recreation_structure: { has_toilet: false, has_table: false },
     project_established_date_readable_utc: null,
+    recreation_user_days_code: {
+      recreation_user_days_code: 'UD1',
+      description: 'User Days 1',
+    },
     access_codes: [
       {
         code: 'AC1',
@@ -115,6 +119,7 @@ describe('useEditResourceForm', () => {
     status_code: '2',
     risk_rating_code: null,
     project_established_date: null,
+    recreation_user_days_code: null,
     district_code: null,
     display_on_public_site: false,
     site_description: null,
@@ -157,28 +162,13 @@ describe('useEditResourceForm', () => {
       expect(result.current.updateMutation).toBe(mockUpdateMutation);
     });
 
-    it('should initialize selectedAccessOptions with grouped options from recResource', () => {
+    it('should initialize selectedAccessOptions with option values from recResource', () => {
       const { result } = renderHookWithResource();
 
       expect(result.current.selectedAccessOptions).toEqual([
-        {
-          label: 'Sub Access 1',
-          value: 'SUB1',
-          group: 'AC1',
-          groupLabel: 'Access Type 1',
-        },
-        {
-          label: 'Sub Access 2',
-          value: 'SUB2',
-          group: 'AC1',
-          groupLabel: 'Access Type 1',
-        },
-        {
-          label: 'Sub Access 3',
-          value: 'SUB3',
-          group: 'AC2',
-          groupLabel: 'Access Type 2',
-        },
+        'AC1|SUB1',
+        'AC1|SUB2',
+        'AC2|SUB3',
       ]);
     });
 
@@ -245,20 +235,7 @@ describe('useEditResourceForm', () => {
       const { result } = renderHookWithResource();
 
       const formData = createFormData({
-        selected_access_options: [
-          {
-            label: 'Sub Access 1',
-            value: 'SUB1',
-            group: 'AC1',
-            groupLabel: 'Access Type 1',
-          },
-          {
-            label: 'Sub Access 2',
-            value: 'SUB2',
-            group: 'AC1',
-            groupLabel: 'Access Type 1',
-          },
-        ],
+        selected_access_options: ['AC1|SUB1', 'AC1|SUB2'],
       });
 
       await submitFormAndAssert(result, formData, {
@@ -267,6 +244,7 @@ describe('useEditResourceForm', () => {
         status_code: 2,
         risk_rating_code: null,
         project_established_date: null,
+        recreation_user_days_code: null,
         district_code: null,
         display_on_public_site: false,
         site_description: null,
@@ -297,26 +275,7 @@ describe('useEditResourceForm', () => {
       const { result } = renderHookWithResource();
 
       const formData = createFormData({
-        selected_access_options: [
-          {
-            label: 'Sub Access 1',
-            value: 'SUB1',
-            group: 'AC1',
-            groupLabel: 'Access Type 1',
-          },
-          {
-            label: 'Sub Access 2',
-            value: 'SUB2',
-            group: 'AC1',
-            groupLabel: 'Access Type 1',
-          },
-          {
-            label: 'Sub Access 3',
-            value: 'SUB3',
-            group: 'AC2',
-            groupLabel: 'Access Type 2',
-          },
-        ],
+        selected_access_options: ['AC1|SUB1', 'AC1|SUB2', 'AC2|SUB3'],
       });
 
       await submitFormAndAssert(result, formData, {
@@ -325,6 +284,7 @@ describe('useEditResourceForm', () => {
         status_code: 2,
         risk_rating_code: null,
         project_established_date: null,
+        recreation_user_days_code: null,
         district_code: null,
         display_on_public_site: false,
         site_description: null,
@@ -370,6 +330,7 @@ describe('useEditResourceForm', () => {
         status_code: 2,
         risk_rating_code: null,
         project_established_date: null,
+        recreation_user_days_code: null,
         district_code: null,
         display_on_public_site: false,
         site_description: null,
@@ -413,6 +374,7 @@ describe('useEditResourceForm', () => {
         status_code: 2,
         risk_rating_code: null,
         project_established_date: null,
+        recreation_user_days_code: null,
         district_code: expected,
         display_on_public_site: false,
         site_description: null,
@@ -435,6 +397,7 @@ describe('useEditResourceForm', () => {
         control_access_code: 'CA2',
         risk_rating_code: 'H',
         project_established_date: '2021-12-01',
+        recreation_user_days_code: null,
         status_code: 2,
         district_code: null,
         display_on_public_site: false,
@@ -480,6 +443,7 @@ describe('useEditResourceForm', () => {
         status_code: 2,
         risk_rating_code: null,
         project_established_date: null,
+        recreation_user_days_code: null,
         district_code: expected,
         display_on_public_site: false,
         site_description: null,
@@ -502,6 +466,7 @@ describe('useEditResourceForm', () => {
         control_access_code: 'CA2',
         risk_rating_code: 'H',
         project_established_date: '2021-12-01',
+        recreation_user_days_code: null,
         status_code: 2,
         district_code: null,
         display_on_public_site: false,
@@ -583,14 +548,7 @@ describe('useEditResourceForm', () => {
 
       const { result } = renderHookWithResource(updatedResource);
 
-      expect(result.current.selectedAccessOptions).toEqual([
-        {
-          label: 'New Sub',
-          value: 'NEWSUB1',
-          group: 'NEW1',
-          groupLabel: 'New Access',
-        },
-      ]);
+      expect(result.current.selectedAccessOptions).toEqual(['NEW1|NEWSUB1']);
     });
   });
 
@@ -619,6 +577,7 @@ describe('useEditResourceForm', () => {
           status_code: 2,
           risk_rating_code: null,
           project_established_date: null,
+          recreation_user_days_code: null,
           district_code: expected,
           display_on_public_site: false,
           site_description: null,

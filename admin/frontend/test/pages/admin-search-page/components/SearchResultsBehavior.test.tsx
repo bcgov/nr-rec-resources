@@ -6,12 +6,13 @@ import { FilterAccordion } from '@/pages/search/components/FilterAccordion';
 import { SearchResultsPagination } from '@/pages/search/components/SearchResultsPagination';
 import { SearchResultsSummary } from '@/pages/search/components/SearchResultsSummary';
 
+const isSuperAdmin = true;
+
 // Treat all tests in this file as super-admin so the implicit "Issued (HI)"
 // default is not injected, keeping assertions clean and focused.
 vi.mock('@/hooks/useAuthorizations', () => ({
   useAuthorizations: () => ({
-    canViewFeatureFlag: false,
-    isSuperAdmin: true,
+    isSuperAdmin,
   }),
 }));
 
@@ -85,17 +86,17 @@ describe('SearchResultsPagination', () => {
     expect(screen.getByRole('button', { name: 'Next' })).toBeEnabled();
     expect(screen.getByRole('button', { name: '1' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '12' })).toBeInTheDocument();
-    expect(screen.getByLabelText('Jump To')).toHaveValue('6');
+    expect(screen.getByLabelText('Jump to')).toHaveValue('6');
 
     await user.click(screen.getByRole('button', { name: 'Previous' }));
     await user.click(screen.getByRole('button', { name: 'Next' }));
     await user.click(screen.getByRole('button', { name: '7' }));
     await user.selectOptions(
-      screen.getByLabelText('Page Size'),
+      screen.getByLabelText('Page size'),
       screen.getByRole('option', { name: '100' }),
     );
     await user.selectOptions(
-      screen.getByLabelText('Jump To'),
+      screen.getByLabelText('Jump to'),
       screen.getByRole('option', { name: '3' }),
     );
 
@@ -128,7 +129,6 @@ describe('FilterAccordion', () => {
             { id: 'D1', label: 'District 1', is_archived: false },
           ],
           activityOptions: [{ id: '8', label: 'Camping', is_archived: false }],
-          statusOptions: [],
           accessOptions: [{ id: 'W', label: 'Walk-in', is_archived: false }],
           establishedOptions,
           publicAccessStatusOptions: [],
@@ -158,7 +158,6 @@ describe('FilterAccordion', () => {
       type: [],
       district: [],
       activities: [],
-      status: [],
       access: [],
       closestCommunity: [],
       establishment_date_from: '2020-01-01',
@@ -167,6 +166,39 @@ describe('FilterAccordion', () => {
       publicAccessStatus: [],
       recStatus: [],
     });
+  });
+
+  it('does not render an FTA status filter', () => {
+    const controller = {
+      isFilterPanelOpen: true,
+      closeFilterPanel: vi.fn(),
+      toggleFilterPanel: vi.fn(),
+      typeOptions: [{ id: 'RTR', label: 'Rustic', is_archived: false }],
+      closestCommunityOptions: [],
+      districtOptions: [],
+      activityOptions: [],
+      accessOptions: [],
+      establishedOptions,
+      publicAccessStatusOptions: [],
+      recStatusOptions: [],
+      applyFilters: vi.fn(),
+      resetFilters: vi.fn(),
+    };
+
+    render(
+      <FilterAccordion
+        search={DEFAULT_ADMIN_SEARCH_STATE}
+        controller={controller}
+        showTrigger={false}
+      />,
+    );
+
+    expect(
+      screen.queryByRole('button', { name: 'Status' }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Select public access status' }),
+    ).toBeInTheDocument();
   });
 
   it('resets filters and restores the route state when canceling', async () => {
@@ -188,7 +220,6 @@ describe('FilterAccordion', () => {
           typeOptions: [{ id: 'RTR', label: 'Rustic', is_archived: false }],
           districtOptions: [],
           activityOptions: [],
-          statusOptions: [],
           accessOptions: [],
           establishedOptions,
           publicAccessStatusOptions: [],
@@ -245,7 +276,6 @@ describe('FilterAccordion', () => {
           ],
           districtOptions: [],
           activityOptions: [],
-          statusOptions: [],
           accessOptions: [],
           establishedOptions,
           publicAccessStatusOptions: [],
@@ -281,7 +311,6 @@ describe('FilterAccordion', () => {
           typeOptions: [],
           districtOptions: [],
           activityOptions: [],
-          statusOptions: [],
           accessOptions: [],
           establishedOptions,
           publicAccessStatusOptions: [],
@@ -306,7 +335,6 @@ describe('FilterAccordion', () => {
       type: [],
       district: [],
       activities: [],
-      status: [],
       access: [],
       closestCommunity: [],
       establishment_date_from: undefined,
@@ -334,7 +362,6 @@ describe('FilterAccordion', () => {
           typeOptions: [],
           districtOptions: [],
           activityOptions: [],
-          statusOptions: [],
           accessOptions: [],
           establishedOptions,
           publicAccessStatusOptions: [],
@@ -359,7 +386,6 @@ describe('FilterAccordion', () => {
       type: [],
       district: [],
       activities: [],
-      status: [],
       access: [],
       closestCommunity: [],
       establishment_date_from: undefined,
@@ -387,7 +413,6 @@ describe('FilterAccordion', () => {
           typeOptions: [],
           districtOptions: [],
           activityOptions: [],
-          statusOptions: [],
           accessOptions: [],
           establishedOptions,
           publicAccessStatusOptions: [],
@@ -424,7 +449,6 @@ describe('FilterAccordion', () => {
           typeOptions: [],
           districtOptions: [],
           activityOptions: [],
-          statusOptions: [],
           accessOptions: [],
           establishedOptions,
           publicAccessStatusOptions: [],
@@ -443,5 +467,47 @@ describe('FilterAccordion', () => {
 
     expect(resetFilters).toHaveBeenCalledTimes(1);
     expect(screen.getByDisplayValue('Established')).toBeInTheDocument();
+  });
+
+  it('shows the Public access status help tooltip on click', async () => {
+    const user = userEvent.setup();
+
+    render(
+      <FilterAccordion
+        search={DEFAULT_ADMIN_SEARCH_STATE}
+        controller={{
+          isFilterPanelOpen: true,
+          closeFilterPanel: vi.fn(),
+          toggleFilterPanel: vi.fn(),
+          typeOptions: [],
+          districtOptions: [],
+          activityOptions: [],
+          accessOptions: [],
+          establishedOptions,
+          publicAccessStatusOptions: [{ id: 'Open', label: 'Open' }],
+          closestCommunityOptions: [],
+          recStatusOptions: [],
+          applyFilters: vi.fn(),
+          resetFilters: vi.fn(),
+        }}
+        showTrigger={false}
+      />,
+    );
+
+    expect(screen.getByText('Public access status')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Help' }));
+
+    expect(
+      await screen.findByText(
+        /Public access status indicates the current level of public access/i,
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: /guidance documentation/i }),
+    ).toHaveAttribute(
+      'href',
+      'https://intranet.gov.bc.ca/intranet/content?id=EA54D3E5200F4A2BA2110C284D72DD31',
+    );
   });
 });

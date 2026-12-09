@@ -1,19 +1,9 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { ColumnVisibilityMenu } from '@/pages/search/components/ColumnVisibilityMenu';
 
-const mockUseAuthorizations = vi.fn();
-
-vi.mock('@/hooks/useAuthorizations', () => ({
-  useAuthorizations: () => mockUseAuthorizations(),
-}));
-
 describe('ColumnVisibilityMenu', () => {
-  beforeEach(() => {
-    mockUseAuthorizations.mockReturnValue({ canViewFeatureFlag: false });
-  });
-
   it('stays open while toggling columns and closes on outside click', async () => {
     const user = userEvent.setup();
     const onToggle = vi.fn();
@@ -65,25 +55,7 @@ describe('ColumnVisibilityMenu', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('hides the public access status column when canViewFeatureFlag is false', async () => {
-    const user = userEvent.setup();
-
-    render(
-      <ColumnVisibilityMenu
-        visibleColumns={['rec_resource_id', 'name']}
-        onToggle={vi.fn()}
-      />,
-    );
-
-    await user.click(screen.getByRole('button', { name: 'Columns' }));
-
-    expect(
-      screen.queryByRole('button', { name: /public access status/i }),
-    ).not.toBeInTheDocument();
-  });
-
-  it('shows the public access status column when canViewFeatureFlag is true', async () => {
-    mockUseAuthorizations.mockReturnValue({ canViewFeatureFlag: true });
+  it('shows the public access status column and no FTA status column', async () => {
     const user = userEvent.setup();
 
     render(
@@ -98,5 +70,8 @@ describe('ColumnVisibilityMenu', () => {
     expect(
       screen.getByRole('button', { name: /public access status/i }),
     ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /^status$/i }),
+    ).not.toBeInTheDocument();
   });
 });

@@ -53,7 +53,6 @@ export class RecreationResourceService {
       spatialFeatureGeometry: recResourceSpatialGeometryResult,
       rstStorageCloudfrontUrl: this.appConfig.rstStorageCloudfrontUrl,
       imageSizeCodes,
-      useAdvisoryStatus: this.appConfig.advisoryStatusEnabled,
     });
   }
 
@@ -87,29 +86,57 @@ export class RecreationResourceService {
           },
           rstStorageCloudfrontUrl: this.appConfig.rstStorageCloudfrontUrl,
           imageSizeCodes,
-          useAdvisoryStatus: this.appConfig.advisoryStatusEnabled,
         });
       }
     });
     return response.filter((i) => i !== undefined);
   }
 
-  async findClientNumber(id: string): Promise<string> {
-    const agreementHolder =
-      await this.prisma.recreation_agreement_holder.findUnique({
-        where: {
-          rec_resource_id: id,
-        },
-        select: {
-          client_number: true,
-        },
-      });
+  /**
+   * The single partner shown publicly for a resource: visible on the website
+   * and not cancelled. An expired agreement does not hide its partner. Who
+   * gets displayed is staff-controlled, so the partner stays up until someone
+   * turns the toggle off in the admin app. Ordered by agreement_holder_id so
+   * "first" is deterministic when a resource has more than one qualifying
+   * partner.
+   */
+  async findSiteOperatorClientNumber(id: string): Promise<string | null> {
+    const supportsCancelledFlag = await this.hasCancelledFlag();
+    const where: Record<string, any> = {
+      rec_resource_id: id,
+      visible_on_public_website: true,
+      client_number: { not: null },
+    };
 
-    if (!agreementHolder) {
-      return null;
+    if (supportsCancelledFlag) {
+      where.cancelled = false;
     }
 
-    return agreementHolder.client_number;
+    const partner = await this.prisma.recreation_agreement_holder.findFirst({
+      where,
+      select: {
+        client_number: true,
+      },
+      orderBy: {
+        agreement_holder_id: 'asc',
+      },
+    });
+
+    return partner?.client_number ?? null;
+  }
+
+  private async hasCancelledFlag(): Promise<boolean> {
+    const rows = await this.prisma.$queryRaw<Array<{ exists: boolean }>>`
+      SELECT EXISTS (
+        SELECT 1
+        FROM information_schema.columns
+        WHERE table_schema = 'rst'
+          AND table_name = 'recreation_agreement_holder'
+          AND column_name = 'cancelled'
+      ) AS exists;
+    `;
+
+    return Boolean(rows[0]?.exists);
   }
 
   async searchRecreationResources(

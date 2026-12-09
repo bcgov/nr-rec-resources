@@ -4,7 +4,10 @@ import {
   nullableNumberProperty,
   nullableStringProperty,
 } from './bcgw-nullable-property.helpers';
-import { BcgwPaginationMetaDto } from './bcgw-recreation-resource.dto';
+import {
+  BcgwFeatureBaseDto,
+  BcgwFeatureCollectionBaseDto,
+} from './bcgw-paginated-features.dto';
 
 export class BcgwRecreationLinesDto extends BcgwRecreationFeatureBaseDto {
   @ApiProperty({
@@ -14,11 +17,10 @@ export class BcgwRecreationLinesDto extends BcgwRecreationFeatureBaseDto {
   rmf_skey: number;
 
   @ApiProperty({
-    description:
-      'An identifier assigned to the recreation file, e.g., REC16098.',
+    description: 'The recreation resource identifier, e.g., REC16098.',
     example: 'REC16098',
   })
-  forest_file_id: string;
+  rec_resource_id: string;
 
   @ApiProperty(
     nullableStringProperty(
@@ -34,7 +36,7 @@ export class BcgwRecreationLinesDto extends BcgwRecreationFeatureBaseDto {
       'RTR',
     ),
   )
-  recreation_map_feature_code: string | null;
+  rec_resource_type_code: string | null;
 
   @ApiProperty(
     nullableStringProperty(
@@ -42,11 +44,11 @@ export class BcgwRecreationLinesDto extends BcgwRecreationFeatureBaseDto {
       'Recreation Trail',
     ),
   )
-  project_type: string | null;
+  rec_resource_type: string | null;
 
   @ApiProperty(
     nullableStringProperty(
-      'The default label used when displaying the feature on a map, consisting of the FOREST FILE ID and SECTION ID separated by a space.',
+      'The default label used when displaying the feature on a map, consisting of the REC RESOURCE ID and SECTION ID separated by a space.',
       'REC4531 15',
     ),
   )
@@ -58,7 +60,7 @@ export class BcgwRecreationLinesDto extends BcgwRecreationFeatureBaseDto {
       'OKEOVER TRAILS',
     ),
   )
-  project_name: string | null;
+  rec_resource_name: string | null;
 
   @ApiProperty(
     nullableStringProperty(
@@ -69,36 +71,20 @@ export class BcgwRecreationLinesDto extends BcgwRecreationFeatureBaseDto {
   recreation_feature_code: string | null;
 
   @ApiProperty(
+    nullableStringProperty(
+      'The code and description of the recreation feature, e.g., B2 - Sand Beach.',
+      'B2 - Sand Beach',
+    ),
+  )
+  recreation_feature_description: string | null;
+
+  @ApiProperty(
     nullableNumberProperty(
       'The entire width of the Right of Way for the linear feature.',
       10,
     ),
   )
   right_of_way: number | null;
-
-  @ApiProperty(
-    nullableStringProperty(
-      'A comma-separated list of codes relating to the recreation districts that the feature is within, e.g., RDCO,RDKB,RDOS.',
-      'RDCO',
-    ),
-  )
-  recreation_district_code: string | null;
-
-  @ApiProperty(
-    nullableStringProperty(
-      'The code of the natural resource district associated with this feature.',
-      'DCC',
-    ),
-  )
-  district_code: string | null;
-
-  @ApiProperty(
-    nullableStringProperty(
-      'The code of the natural resource district associated with this feature (VARCHAR2(6) in BCGW; holds the district code, not the full name).',
-      'DCC',
-    ),
-  )
-  district_name: string | null;
 
   @ApiProperty(
     nullableNumberProperty(
@@ -117,10 +103,7 @@ export class BcgwRecreationLinesDto extends BcgwRecreationFeatureBaseDto {
   feature_length_m: number | null;
 }
 
-export class BcgwRecreationLinesFeatureDto {
-  @ApiProperty({ example: 'Feature' })
-  type: 'Feature';
-
+export class BcgwRecreationLinesFeatureDto extends BcgwFeatureBaseDto {
   @ApiProperty({
     description:
       'GeoJSON LineString geometry (WGS84), null when no geometry exists.',
@@ -139,17 +122,7 @@ export class BcgwRecreationLinesFeatureDto {
   properties: BcgwRecreationLinesDto;
 }
 
-export class BcgwRecreationLinesFeatureCollectionDto {
-  @ApiProperty({ example: 'FeatureCollection' })
-  type: 'FeatureCollection';
-
-  @ApiProperty({
-    description: 'Array of GeoJSON Feature objects',
-    isArray: true,
-    type: () => BcgwRecreationLinesFeatureDto,
-  })
+export class BcgwRecreationLinesFeatureCollectionDto extends BcgwFeatureCollectionBaseDto {
+  @ApiProperty({ isArray: true, type: () => BcgwRecreationLinesFeatureDto })
   features: BcgwRecreationLinesFeatureDto[];
-
-  @ApiProperty({ type: () => BcgwPaginationMetaDto })
-  meta: BcgwPaginationMetaDto;
 }

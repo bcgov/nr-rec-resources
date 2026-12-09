@@ -105,8 +105,6 @@ const mockRecResource: RecreationResourceDetailUIModel = {
   name: 'Test Resource',
   closest_community: 'Test Community',
   recreation_activity: [],
-  recreation_status: { status_code: 1, comment: '', description: 'Open' },
-  recreation_status_code: 1,
   rec_resource_type: 'RR',
   description: 'Test description',
   driving_directions: 'Test directions',
@@ -127,7 +125,7 @@ const mockRecResource: RecreationResourceDetailUIModel = {
       ],
     },
   ],
-} as RecreationResourceDetailUIModel;
+} as unknown as RecreationResourceDetailUIModel;
 
 const mockResourceOptions = {
   maintenanceOptions: [
@@ -219,7 +217,7 @@ describe('RecResourceOverviewEditSection', () => {
     it('should render the edit section with title and action buttons', () => {
       render(<RecResourceOverviewEditSection />);
 
-      expect(screen.getByText('Edit Overview')).toBeInTheDocument();
+      expect(screen.getByText('Edit overview')).toBeInTheDocument();
       expect(
         screen.getByRole('button', { name: 'Cancel' }),
       ).toBeInTheDocument();
@@ -227,25 +225,24 @@ describe('RecResourceOverviewEditSection', () => {
     });
 
     const formFields = [
-      { label: 'Status', testId: 'select-field-status_code' },
       {
-        label: 'Maintenance Standard',
+        label: 'Maintenance standard',
         testId: 'select-field-maintenance_standard_code',
       },
       {
-        label: 'Controlled Access Type',
+        label: 'Controlled access type',
         testId: 'select-field-control_access_code',
       },
-      { label: 'Risk Rating', testId: 'select-field-risk_rating_code' },
+      { label: 'Risk rating', testId: 'select-field-risk_rating_code' },
       {
-        label: 'Project Established Date',
+        label: 'Project established date',
         testId: 'date-field-project_established_date',
       },
       {
-        label: 'Access and Sub-Access',
+        label: 'Access and sub-access',
         testId: 'grouped-multi-select-field-selected_access_options',
       },
-      { label: 'Recreation District', testId: 'select-field-district_code' },
+      { label: 'Recreation district', testId: 'select-field-district_code' },
     ];
 
     it.each(formFields)('should render $label field', ({ label, testId }) => {
@@ -258,7 +255,7 @@ describe('RecResourceOverviewEditSection', () => {
     it('should render VisibleOnPublicSite component and helper text', () => {
       render(<RecResourceOverviewEditSection />);
 
-      expect(screen.getByText('Displayed on public site')).toBeInTheDocument();
+      expect(screen.getByText('Display on public site')).toBeInTheDocument();
       expect(screen.getByTestId('helper-text')).toHaveTextContent(
         'How visitors reach the site.',
       );

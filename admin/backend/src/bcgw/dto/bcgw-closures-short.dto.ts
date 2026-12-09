@@ -1,19 +1,26 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { BcgwPaginationMetaDto } from './bcgw-recreation-resource.dto';
+import {
+  BcgwFeatureBaseDto,
+  BcgwFeatureCollectionBaseDto,
+} from './bcgw-paginated-features.dto';
 
+/**
+ * Properties of the short closures layer, which the fully attributed closures
+ * layer extends - it returns every field below plus its own.
+ */
 export class BcgwClosuresShortDto {
   @ApiProperty({ example: 'REC204117' })
-  forest_file_id: string;
+  rec_resource_id: string;
 
   @ApiProperty({ type: String, nullable: true })
-  project_name: string | null;
+  rec_resource_name: string | null;
 
   @ApiProperty({
     type: String,
     example: 'SIT - Recreation Site',
     nullable: true,
   })
-  project_type: string | null;
+  rec_resource_type: string | null;
 
   @ApiProperty({ enum: ['Y', 'N'], example: 'N' })
   closure_ind: string;
@@ -25,7 +32,7 @@ export class BcgwClosuresShortDto {
   closure_type: string | null;
 
   @ApiProperty({ type: String, example: 'PEMBERTON', nullable: true })
-  site_location: string | null;
+  closest_community: string | null;
 
   @ApiProperty({ example: 0 })
   defined_campsites: number;
@@ -67,23 +74,12 @@ export class BcgwClosuresShortDto {
     nullable: true,
   })
   longitude: number | null;
-
-  @ApiProperty({
-    type: String,
-    description: 'GeoJSON Point geometry (WGS84)',
-    example: '{"type":"Point","coordinates":[-123.0935,55.3237]}',
-    nullable: true,
-  })
-  shape: string | null;
 }
 
-export class BcgwClosuresShortFeatureDto {
-  @ApiProperty({ example: 'Feature' })
-  type: 'Feature';
-
+export class BcgwClosuresShortFeatureDto extends BcgwFeatureBaseDto {
   @ApiProperty({
     description:
-      'GeoJSON Point geometry (WGS84), null when no site point exists',
+      'GeoJSON Point geometry (WGS84), null when no site point exists.',
     nullable: true,
     example: { type: 'Point', coordinates: [-123.0935, 55.3237] },
   })
@@ -93,17 +89,7 @@ export class BcgwClosuresShortFeatureDto {
   properties: BcgwClosuresShortDto;
 }
 
-export class BcgwClosuresShortFeatureCollectionDto {
-  @ApiProperty({ example: 'FeatureCollection' })
-  type: 'FeatureCollection';
-
-  @ApiProperty({
-    description: 'Array of GeoJSON Feature objects',
-    isArray: true,
-    type: () => BcgwClosuresShortFeatureDto,
-  })
+export class BcgwClosuresShortFeatureCollectionDto extends BcgwFeatureCollectionBaseDto {
+  @ApiProperty({ isArray: true, type: () => BcgwClosuresShortFeatureDto })
   features: BcgwClosuresShortFeatureDto[];
-
-  @ApiProperty({ type: () => BcgwPaginationMetaDto })
-  meta: BcgwPaginationMetaDto;
 }

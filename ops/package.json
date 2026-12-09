@@ -4,24 +4,28 @@
   "private": true,
   "scripts": {
     "sync-advisories": "tsx src/advisories/sync-advisories.ts",
-    "export-closed-resources": "tsx src/closures/export-closed-resources.ts"
+    "export-closed-resources": "tsx src/closures/export-closed-resources.ts",
+    "migrate-fta-assets": "tsx src/assets/sync-assets.ts",
+    "sync-assets": "tsx src/assets/sync-assets.ts",
+    "sync-assets-clean": "tsx src/assets/sync-assets.ts --clean",
+    "sync-repairs": "tsx src/assets/sync-repairs.ts",
+    "sync-exhibit-a-docs": "tsx src/exhibit-a/sync-exhibit-a-docs.ts",
+    "import-fta-notes": "tsx src/fta-notes/import-fta-notes.ts"
   },
   "dependencies": {
-    "@aws-sdk/client-guardduty": "^3.992.0",
-    "@aws-sdk/client-s3": "^3.992.0",
+    "@aws-sdk/client-guardduty": "^3.1136.0",
+    "@aws-sdk/client-s3": "^3.1136.0",
     "axios": "^1.9.0",
+    "csv-parse": "^5.6.0",
     "pg": "^8.11.0",
     "winston": "^3.17.0",
     "yargs": "^17.7.2"
   },
   "devDependencies": {
-    "@types/node": "^20.0.0",
+    "@types/node": "^24.0.0",
     "@types/pg": "^8.11.0",
     "@types/yargs": "^17.0.35",
     "tsx": "^4.19.2",
     "typescript": "^5.7.2"
-  },
-  "overrides": {
-    "fast-xml-parser": "5.7.0"
   }
 }

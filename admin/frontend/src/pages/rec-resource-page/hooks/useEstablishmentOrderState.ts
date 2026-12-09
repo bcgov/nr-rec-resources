@@ -10,6 +10,7 @@ import {
 import { useCallback, useMemo, useState } from 'react';
 import { GalleryFile } from '@/pages/rec-resource-page/types';
 import {
+  buildDownloadFileName,
   buildFileNameWithExtension,
   downloadUrlAsFile,
   getFileNameWithoutExtension,
@@ -99,6 +100,38 @@ export function useEstablishmentOrderState(recResourceId: string) {
     return galleryFiles.some((file) => file.isUploading);
   }, [galleryFiles]);
 
+  const openUploadModalForFile = useCallback((file: File) => {
+    // Validate file type
+    if (file.type !== 'application/pdf') {
+      addErrorNotification('Invalid file type. Only PDF files are allowed.');
+      return;
+    }
+
+    // Validate file size
+    if (isFileTooLarge(file, MAX_FILE_SIZE_BYTES)) {
+      addErrorNotification(
+        buildFileTooLargeMessage(file.name, MAX_FILE_SIZE_MB),
+      );
+      return;
+    }
+
+    const extension = file.name.split('.').pop()?.toLowerCase() || 'pdf';
+    const now = new Date();
+    const tempGalleryFile: GalleryFile = {
+      id: `temp-${now.getTime()}-${crypto.randomUUID()}`,
+      name: file.name,
+      date: formatDateTimeReadable(now.toISOString()) ?? '-',
+      url: URL.createObjectURL(file),
+      extension,
+      pendingFile: file,
+      type: 'document',
+    };
+
+    setSelectedFile(tempGalleryFile);
+    setUploadFileName(getFileNameWithoutExtension(file));
+    setShowUploadModal(true);
+  }, []);
+
   const handleUploadClick = useCallback(() => {
     const input = document.createElement('input');
     input.type = 'file';
@@ -114,37 +147,7 @@ export function useEstablishmentOrderState(recResourceId: string) {
       try {
         const file = target.files?.[0];
         if (file) {
-          // Validate file type
-          if (file.type !== 'application/pdf') {
-            addErrorNotification(
-              'Invalid file type. Only PDF files are allowed.',
-            );
-            return;
-          }
-
-          // Validate file size
-          if (isFileTooLarge(file, MAX_FILE_SIZE_BYTES)) {
-            addErrorNotification(
-              buildFileTooLargeMessage(file.name, MAX_FILE_SIZE_MB),
-            );
-            return;
-          }
-
-          const extension = file.name.split('.').pop()?.toLowerCase() || 'pdf';
-          const now = new Date();
-          const tempGalleryFile: GalleryFile = {
-            id: `temp-${now.getTime()}-${crypto.randomUUID()}`,
-            name: file.name,
-            date: formatDateTimeReadable(now.toISOString()) ?? '-',
-            url: URL.createObjectURL(file),
-            extension,
-            pendingFile: file,
-            type: 'document',
-          };
-
-          setSelectedFile(tempGalleryFile);
-          setUploadFileName(getFileNameWithoutExtension(file));
-          setShowUploadModal(true);
+          openUploadModalForFile(file);
         }
       } finally {
         cleanup();
@@ -154,7 +157,14 @@ export function useEstablishmentOrderState(recResourceId: string) {
     input.oncancel = cleanup;
     document.body.appendChild(input);
     input.click();
-  }, []);
+  }, [openUploadModalForFile]);
+
+  const handleFileDrop = useCallback(
+    (file: File) => {
+      openUploadModalForFile(file);
+    },
+    [openUploadModalForFile],
+  );
 
   const handleUploadConfirm = useCallback(async () => {
     if (!selectedFile?.pendingFile || !uploadFileName || fileNameError) return;
@@ -267,7 +277,14 @@ export function useEstablishmentOrderState(recResourceId: string) {
         );
 
         addSuccessNotification(`Downloading "${fileName}"...`);
-        return downloadUrlAsFile(doc.url, fileName)
+        const downloadFileName = buildDownloadFileName({
+          kind: 'docs',
+          recResourceId,
+          parts: ['establishment-order', doc.title],
+          extension: doc.extension ?? 'pdf',
+        });
+
+        return downloadUrlAsFile(doc.url, downloadFileName)
           .catch((error) => {
             console.error('Download failed:', error);
             addErrorNotification(
@@ -286,7 +303,7 @@ export function useEstablishmentOrderState(recResourceId: string) {
         setShowDeleteModal(true);
       }
     },
-    [docs],
+    [docs, recResourceId],
   );
 
   return {
@@ -304,6 +321,7 @@ export function useEstablishmentOrderState(recResourceId: string) {
       file: fileToDelete,
     },
     handleUploadClick,
+    handleFileDrop,
     handleUploadConfirm,
     handleUploadCancel,
     handleDeleteConfirm,

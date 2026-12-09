@@ -9,33 +9,50 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as ExportsRouteImport } from './routes/exports'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as CreateNewRouteImport } from './routes/create-new'
+import { Route as ExportsRouteImport } from './routes/exports'
+import { Route as RequestsRouteImport } from './routes/requests'
 import { Route as RecResourceIdRouteImport } from './routes/rec-resource/$id'
 import { Route as RecResourceIdIndexRouteImport } from './routes/rec-resource/$id/index'
-import { Route as RecResourceIdFilesRouteImport } from './routes/rec-resource/$id/files'
-import { Route as RecResourceIdReservationIndexRouteImport } from './routes/rec-resource/$id/reservation/index'
-import { Route as RecResourceIdOverviewIndexRouteImport } from './routes/rec-resource/$id/overview/index'
-import { Route as RecResourceIdGeospatialIndexRouteImport } from './routes/rec-resource/$id/geospatial/index'
-import { Route as RecResourceIdFeesIndexRouteImport } from './routes/rec-resource/$id/fees/index'
-import { Route as RecResourceIdAssetsIndexRouteImport } from './routes/rec-resource/$id/assets/index'
+import { Route as RecResourceIdImagesAndDocumentsRouteImport } from './routes/rec-resource/$id/images-and-documents'
+import { Route as RecResourceIdActivitiesAndFeaturesIndexRouteImport } from './routes/rec-resource/$id/activities-and-features/index'
+import { Route as RecResourceIdActivitiesAndFeaturesEditRouteImport } from './routes/rec-resource/$id/activities-and-features/edit'
 import { Route as RecResourceIdAdvisoriesIndexRouteImport } from './routes/rec-resource/$id/advisories/index'
-import { Route as RecResourceIdActivitiesFeaturesIndexRouteImport } from './routes/rec-resource/$id/activities-features/index'
-import { Route as RecResourceIdReservationEditRouteImport } from './routes/rec-resource/$id/reservation/edit'
-import { Route as RecResourceIdOverviewEditRouteImport } from './routes/rec-resource/$id/overview/edit'
-import { Route as RecResourceIdGeospatialEditRouteImport } from './routes/rec-resource/$id/geospatial/edit'
+import { Route as RecResourceIdAssetsIndexRouteImport } from './routes/rec-resource/$id/assets/index'
+import { Route as RecResourceIdAssetsEditRouteImport } from './routes/rec-resource/$id/assets/edit'
+import { Route as RecResourceIdFeesIndexRouteImport } from './routes/rec-resource/$id/fees/index'
 import { Route as RecResourceIdFeesAddRouteImport } from './routes/rec-resource/$id/fees/add'
-import { Route as RecResourceIdActivitiesFeaturesEditRouteImport } from './routes/rec-resource/$id/activities-features/edit'
+import { Route as RecResourceIdGeospatialIndexRouteImport } from './routes/rec-resource/$id/geospatial/index'
+import { Route as RecResourceIdGeospatialEditRouteImport } from './routes/rec-resource/$id/geospatial/edit'
+import { Route as RecResourceIdNotesIndexRouteImport } from './routes/rec-resource/$id/notes/index'
+import { Route as RecResourceIdNotesEditRouteImport } from './routes/rec-resource/$id/notes/edit'
+import { Route as RecResourceIdOverviewIndexRouteImport } from './routes/rec-resource/$id/overview/index'
+import { Route as RecResourceIdOverviewEditRouteImport } from './routes/rec-resource/$id/overview/edit'
+import { Route as RecResourceIdPartnersIndexRouteImport } from './routes/rec-resource/$id/partners/index'
+import { Route as RecResourceIdPartnersEditRouteImport } from './routes/rec-resource/$id/partners/edit'
+import { Route as RecResourceIdReservationIndexRouteImport } from './routes/rec-resource/$id/reservation/index'
+import { Route as RecResourceIdReservationEditRouteImport } from './routes/rec-resource/$id/reservation/edit'
 import { Route as RecResourceIdFeesFeeIdEditRouteImport } from './routes/rec-resource/$id/fees/$feeId/edit'
 
+const IndexRoute = IndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CreateNewRoute = CreateNewRouteImport.update({
+  id: '/create-new',
+  path: '/create-new',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ExportsRoute = ExportsRouteImport.update({
   id: '/exports',
   path: '/exports',
   getParentRoute: () => rootRouteImport,
 } as any)
-const IndexRoute = IndexRouteImport.update({
-  id: '/',
-  path: '/',
+const RequestsRoute = RequestsRouteImport.update({
+  id: '/requests',
+  path: '/requests',
   getParentRoute: () => rootRouteImport,
 } as any)
 const RecResourceIdRoute = RecResourceIdRouteImport.update({
@@ -48,38 +65,22 @@ const RecResourceIdIndexRoute = RecResourceIdIndexRouteImport.update({
   path: '/',
   getParentRoute: () => RecResourceIdRoute,
 } as any)
-const RecResourceIdFilesRoute = RecResourceIdFilesRouteImport.update({
-  id: '/files',
-  path: '/files',
-  getParentRoute: () => RecResourceIdRoute,
-} as any)
-const RecResourceIdReservationIndexRoute =
-  RecResourceIdReservationIndexRouteImport.update({
-    id: '/reservation/',
-    path: '/reservation/',
+const RecResourceIdImagesAndDocumentsRoute =
+  RecResourceIdImagesAndDocumentsRouteImport.update({
+    id: '/images-and-documents',
+    path: '/images-and-documents',
     getParentRoute: () => RecResourceIdRoute,
   } as any)
-const RecResourceIdOverviewIndexRoute =
-  RecResourceIdOverviewIndexRouteImport.update({
-    id: '/overview/',
-    path: '/overview/',
+const RecResourceIdActivitiesAndFeaturesIndexRoute =
+  RecResourceIdActivitiesAndFeaturesIndexRouteImport.update({
+    id: '/activities-and-features/',
+    path: '/activities-and-features/',
     getParentRoute: () => RecResourceIdRoute,
   } as any)
-const RecResourceIdGeospatialIndexRoute =
-  RecResourceIdGeospatialIndexRouteImport.update({
-    id: '/geospatial/',
-    path: '/geospatial/',
-    getParentRoute: () => RecResourceIdRoute,
-  } as any)
-const RecResourceIdFeesIndexRoute = RecResourceIdFeesIndexRouteImport.update({
-  id: '/fees/',
-  path: '/fees/',
-  getParentRoute: () => RecResourceIdRoute,
-} as any)
-const RecResourceIdAssetsIndexRoute =
-  RecResourceIdAssetsIndexRouteImport.update({
-    id: '/assets/',
-    path: '/assets/',
+const RecResourceIdActivitiesAndFeaturesEditRoute =
+  RecResourceIdActivitiesAndFeaturesEditRouteImport.update({
+    id: '/activities-and-features/edit',
+    path: '/activities-and-features/edit',
     getParentRoute: () => RecResourceIdRoute,
   } as any)
 const RecResourceIdAdvisoriesIndexRoute =
@@ -88,22 +89,31 @@ const RecResourceIdAdvisoriesIndexRoute =
     path: '/advisories/',
     getParentRoute: () => RecResourceIdRoute,
   } as any)
-const RecResourceIdActivitiesFeaturesIndexRoute =
-  RecResourceIdActivitiesFeaturesIndexRouteImport.update({
-    id: '/activities-features/',
-    path: '/activities-features/',
+const RecResourceIdAssetsIndexRoute =
+  RecResourceIdAssetsIndexRouteImport.update({
+    id: '/assets/',
+    path: '/assets/',
     getParentRoute: () => RecResourceIdRoute,
   } as any)
-const RecResourceIdReservationEditRoute =
-  RecResourceIdReservationEditRouteImport.update({
-    id: '/reservation/edit',
-    path: '/reservation/edit',
-    getParentRoute: () => RecResourceIdRoute,
-  } as any)
-const RecResourceIdOverviewEditRoute =
-  RecResourceIdOverviewEditRouteImport.update({
-    id: '/overview/edit',
-    path: '/overview/edit',
+const RecResourceIdAssetsEditRoute = RecResourceIdAssetsEditRouteImport.update({
+  id: '/assets/edit',
+  path: '/assets/edit',
+  getParentRoute: () => RecResourceIdRoute,
+} as any)
+const RecResourceIdFeesIndexRoute = RecResourceIdFeesIndexRouteImport.update({
+  id: '/fees/',
+  path: '/fees/',
+  getParentRoute: () => RecResourceIdRoute,
+} as any)
+const RecResourceIdFeesAddRoute = RecResourceIdFeesAddRouteImport.update({
+  id: '/fees/add',
+  path: '/fees/add',
+  getParentRoute: () => RecResourceIdRoute,
+} as any)
+const RecResourceIdGeospatialIndexRoute =
+  RecResourceIdGeospatialIndexRouteImport.update({
+    id: '/geospatial/',
+    path: '/geospatial/',
     getParentRoute: () => RecResourceIdRoute,
   } as any)
 const RecResourceIdGeospatialEditRoute =
@@ -112,15 +122,50 @@ const RecResourceIdGeospatialEditRoute =
     path: '/geospatial/edit',
     getParentRoute: () => RecResourceIdRoute,
   } as any)
-const RecResourceIdFeesAddRoute = RecResourceIdFeesAddRouteImport.update({
-  id: '/fees/add',
-  path: '/fees/add',
+const RecResourceIdNotesIndexRoute = RecResourceIdNotesIndexRouteImport.update({
+  id: '/notes/',
+  path: '/notes/',
   getParentRoute: () => RecResourceIdRoute,
 } as any)
-const RecResourceIdActivitiesFeaturesEditRoute =
-  RecResourceIdActivitiesFeaturesEditRouteImport.update({
-    id: '/activities-features/edit',
-    path: '/activities-features/edit',
+const RecResourceIdNotesEditRoute = RecResourceIdNotesEditRouteImport.update({
+  id: '/notes/edit',
+  path: '/notes/edit',
+  getParentRoute: () => RecResourceIdRoute,
+} as any)
+const RecResourceIdOverviewIndexRoute =
+  RecResourceIdOverviewIndexRouteImport.update({
+    id: '/overview/',
+    path: '/overview/',
+    getParentRoute: () => RecResourceIdRoute,
+  } as any)
+const RecResourceIdOverviewEditRoute =
+  RecResourceIdOverviewEditRouteImport.update({
+    id: '/overview/edit',
+    path: '/overview/edit',
+    getParentRoute: () => RecResourceIdRoute,
+  } as any)
+const RecResourceIdPartnersIndexRoute =
+  RecResourceIdPartnersIndexRouteImport.update({
+    id: '/partners/',
+    path: '/partners/',
+    getParentRoute: () => RecResourceIdRoute,
+  } as any)
+const RecResourceIdPartnersEditRoute =
+  RecResourceIdPartnersEditRouteImport.update({
+    id: '/partners/edit',
+    path: '/partners/edit',
+    getParentRoute: () => RecResourceIdRoute,
+  } as any)
+const RecResourceIdReservationIndexRoute =
+  RecResourceIdReservationIndexRouteImport.update({
+    id: '/reservation/',
+    path: '/reservation/',
+    getParentRoute: () => RecResourceIdRoute,
+  } as any)
+const RecResourceIdReservationEditRoute =
+  RecResourceIdReservationEditRouteImport.update({
+    id: '/reservation/edit',
+    path: '/reservation/edit',
     getParentRoute: () => RecResourceIdRoute,
   } as any)
 const RecResourceIdFeesFeeIdEditRoute =
@@ -132,61 +177,82 @@ const RecResourceIdFeesFeeIdEditRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/create-new': typeof CreateNewRoute
   '/exports': typeof ExportsRoute
+  '/requests': typeof RequestsRoute
   '/rec-resource/$id': typeof RecResourceIdRouteWithChildren
-  '/rec-resource/$id/files': typeof RecResourceIdFilesRoute
+  '/rec-resource/$id/images-and-documents': typeof RecResourceIdImagesAndDocumentsRoute
   '/rec-resource/$id/': typeof RecResourceIdIndexRoute
-  '/rec-resource/$id/activities-features/edit': typeof RecResourceIdActivitiesFeaturesEditRoute
+  '/rec-resource/$id/activities-and-features/edit': typeof RecResourceIdActivitiesAndFeaturesEditRoute
+  '/rec-resource/$id/assets/edit': typeof RecResourceIdAssetsEditRoute
   '/rec-resource/$id/fees/add': typeof RecResourceIdFeesAddRoute
   '/rec-resource/$id/geospatial/edit': typeof RecResourceIdGeospatialEditRoute
+  '/rec-resource/$id/notes/edit': typeof RecResourceIdNotesEditRoute
   '/rec-resource/$id/overview/edit': typeof RecResourceIdOverviewEditRoute
+  '/rec-resource/$id/partners/edit': typeof RecResourceIdPartnersEditRoute
   '/rec-resource/$id/reservation/edit': typeof RecResourceIdReservationEditRoute
-  '/rec-resource/$id/activities-features': typeof RecResourceIdActivitiesFeaturesIndexRoute
-  '/rec-resource/$id/advisories': typeof RecResourceIdAdvisoriesIndexRoute
-  '/rec-resource/$id/assets': typeof RecResourceIdAssetsIndexRoute
-  '/rec-resource/$id/fees': typeof RecResourceIdFeesIndexRoute
-  '/rec-resource/$id/geospatial': typeof RecResourceIdGeospatialIndexRoute
-  '/rec-resource/$id/overview': typeof RecResourceIdOverviewIndexRoute
-  '/rec-resource/$id/reservation': typeof RecResourceIdReservationIndexRoute
+  '/rec-resource/$id/activities-and-features/': typeof RecResourceIdActivitiesAndFeaturesIndexRoute
+  '/rec-resource/$id/advisories/': typeof RecResourceIdAdvisoriesIndexRoute
+  '/rec-resource/$id/assets/': typeof RecResourceIdAssetsIndexRoute
+  '/rec-resource/$id/fees/': typeof RecResourceIdFeesIndexRoute
+  '/rec-resource/$id/geospatial/': typeof RecResourceIdGeospatialIndexRoute
+  '/rec-resource/$id/notes/': typeof RecResourceIdNotesIndexRoute
+  '/rec-resource/$id/overview/': typeof RecResourceIdOverviewIndexRoute
+  '/rec-resource/$id/partners/': typeof RecResourceIdPartnersIndexRoute
+  '/rec-resource/$id/reservation/': typeof RecResourceIdReservationIndexRoute
   '/rec-resource/$id/fees/$feeId/edit': typeof RecResourceIdFeesFeeIdEditRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/create-new': typeof CreateNewRoute
   '/exports': typeof ExportsRoute
-  '/rec-resource/$id/files': typeof RecResourceIdFilesRoute
+  '/requests': typeof RequestsRoute
+  '/rec-resource/$id/images-and-documents': typeof RecResourceIdImagesAndDocumentsRoute
   '/rec-resource/$id': typeof RecResourceIdIndexRoute
-  '/rec-resource/$id/activities-features/edit': typeof RecResourceIdActivitiesFeaturesEditRoute
+  '/rec-resource/$id/activities-and-features/edit': typeof RecResourceIdActivitiesAndFeaturesEditRoute
+  '/rec-resource/$id/assets/edit': typeof RecResourceIdAssetsEditRoute
   '/rec-resource/$id/fees/add': typeof RecResourceIdFeesAddRoute
   '/rec-resource/$id/geospatial/edit': typeof RecResourceIdGeospatialEditRoute
+  '/rec-resource/$id/notes/edit': typeof RecResourceIdNotesEditRoute
   '/rec-resource/$id/overview/edit': typeof RecResourceIdOverviewEditRoute
+  '/rec-resource/$id/partners/edit': typeof RecResourceIdPartnersEditRoute
   '/rec-resource/$id/reservation/edit': typeof RecResourceIdReservationEditRoute
-  '/rec-resource/$id/activities-features': typeof RecResourceIdActivitiesFeaturesIndexRoute
+  '/rec-resource/$id/activities-and-features': typeof RecResourceIdActivitiesAndFeaturesIndexRoute
   '/rec-resource/$id/advisories': typeof RecResourceIdAdvisoriesIndexRoute
   '/rec-resource/$id/assets': typeof RecResourceIdAssetsIndexRoute
   '/rec-resource/$id/fees': typeof RecResourceIdFeesIndexRoute
   '/rec-resource/$id/geospatial': typeof RecResourceIdGeospatialIndexRoute
+  '/rec-resource/$id/notes': typeof RecResourceIdNotesIndexRoute
   '/rec-resource/$id/overview': typeof RecResourceIdOverviewIndexRoute
+  '/rec-resource/$id/partners': typeof RecResourceIdPartnersIndexRoute
   '/rec-resource/$id/reservation': typeof RecResourceIdReservationIndexRoute
   '/rec-resource/$id/fees/$feeId/edit': typeof RecResourceIdFeesFeeIdEditRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/create-new': typeof CreateNewRoute
   '/exports': typeof ExportsRoute
+  '/requests': typeof RequestsRoute
   '/rec-resource/$id': typeof RecResourceIdRouteWithChildren
-  '/rec-resource/$id/files': typeof RecResourceIdFilesRoute
+  '/rec-resource/$id/images-and-documents': typeof RecResourceIdImagesAndDocumentsRoute
   '/rec-resource/$id/': typeof RecResourceIdIndexRoute
-  '/rec-resource/$id/activities-features/edit': typeof RecResourceIdActivitiesFeaturesEditRoute
+  '/rec-resource/$id/activities-and-features/edit': typeof RecResourceIdActivitiesAndFeaturesEditRoute
+  '/rec-resource/$id/assets/edit': typeof RecResourceIdAssetsEditRoute
   '/rec-resource/$id/fees/add': typeof RecResourceIdFeesAddRoute
   '/rec-resource/$id/geospatial/edit': typeof RecResourceIdGeospatialEditRoute
+  '/rec-resource/$id/notes/edit': typeof RecResourceIdNotesEditRoute
   '/rec-resource/$id/overview/edit': typeof RecResourceIdOverviewEditRoute
+  '/rec-resource/$id/partners/edit': typeof RecResourceIdPartnersEditRoute
   '/rec-resource/$id/reservation/edit': typeof RecResourceIdReservationEditRoute
-  '/rec-resource/$id/activities-features/': typeof RecResourceIdActivitiesFeaturesIndexRoute
+  '/rec-resource/$id/activities-and-features/': typeof RecResourceIdActivitiesAndFeaturesIndexRoute
   '/rec-resource/$id/advisories/': typeof RecResourceIdAdvisoriesIndexRoute
   '/rec-resource/$id/assets/': typeof RecResourceIdAssetsIndexRoute
   '/rec-resource/$id/fees/': typeof RecResourceIdFeesIndexRoute
   '/rec-resource/$id/geospatial/': typeof RecResourceIdGeospatialIndexRoute
+  '/rec-resource/$id/notes/': typeof RecResourceIdNotesIndexRoute
   '/rec-resource/$id/overview/': typeof RecResourceIdOverviewIndexRoute
+  '/rec-resource/$id/partners/': typeof RecResourceIdPartnersIndexRoute
   '/rec-resource/$id/reservation/': typeof RecResourceIdReservationIndexRoute
   '/rec-resource/$id/fees/$feeId/edit': typeof RecResourceIdFeesFeeIdEditRoute
 }
@@ -194,72 +260,109 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/create-new'
     | '/exports'
+    | '/requests'
     | '/rec-resource/$id'
-    | '/rec-resource/$id/files'
+    | '/rec-resource/$id/images-and-documents'
     | '/rec-resource/$id/'
-    | '/rec-resource/$id/activities-features/edit'
+    | '/rec-resource/$id/activities-and-features/edit'
+    | '/rec-resource/$id/assets/edit'
     | '/rec-resource/$id/fees/add'
     | '/rec-resource/$id/geospatial/edit'
+    | '/rec-resource/$id/notes/edit'
     | '/rec-resource/$id/overview/edit'
+    | '/rec-resource/$id/partners/edit'
     | '/rec-resource/$id/reservation/edit'
-    | '/rec-resource/$id/activities-features'
-    | '/rec-resource/$id/advisories'
-    | '/rec-resource/$id/assets'
-    | '/rec-resource/$id/fees'
-    | '/rec-resource/$id/geospatial'
-    | '/rec-resource/$id/overview'
-    | '/rec-resource/$id/reservation'
+    | '/rec-resource/$id/activities-and-features/'
+    | '/rec-resource/$id/advisories/'
+    | '/rec-resource/$id/assets/'
+    | '/rec-resource/$id/fees/'
+    | '/rec-resource/$id/geospatial/'
+    | '/rec-resource/$id/notes/'
+    | '/rec-resource/$id/overview/'
+    | '/rec-resource/$id/partners/'
+    | '/rec-resource/$id/reservation/'
     | '/rec-resource/$id/fees/$feeId/edit'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/create-new'
     | '/exports'
-    | '/rec-resource/$id/files'
+    | '/requests'
+    | '/rec-resource/$id/images-and-documents'
     | '/rec-resource/$id'
-    | '/rec-resource/$id/activities-features/edit'
+    | '/rec-resource/$id/activities-and-features/edit'
+    | '/rec-resource/$id/assets/edit'
     | '/rec-resource/$id/fees/add'
     | '/rec-resource/$id/geospatial/edit'
+    | '/rec-resource/$id/notes/edit'
     | '/rec-resource/$id/overview/edit'
+    | '/rec-resource/$id/partners/edit'
     | '/rec-resource/$id/reservation/edit'
-    | '/rec-resource/$id/activities-features'
+    | '/rec-resource/$id/activities-and-features'
     | '/rec-resource/$id/advisories'
     | '/rec-resource/$id/assets'
     | '/rec-resource/$id/fees'
     | '/rec-resource/$id/geospatial'
+    | '/rec-resource/$id/notes'
     | '/rec-resource/$id/overview'
+    | '/rec-resource/$id/partners'
     | '/rec-resource/$id/reservation'
     | '/rec-resource/$id/fees/$feeId/edit'
   id:
     | '__root__'
     | '/'
+    | '/create-new'
     | '/exports'
+    | '/requests'
     | '/rec-resource/$id'
-    | '/rec-resource/$id/files'
+    | '/rec-resource/$id/images-and-documents'
     | '/rec-resource/$id/'
-    | '/rec-resource/$id/activities-features/edit'
+    | '/rec-resource/$id/activities-and-features/edit'
+    | '/rec-resource/$id/assets/edit'
     | '/rec-resource/$id/fees/add'
     | '/rec-resource/$id/geospatial/edit'
+    | '/rec-resource/$id/notes/edit'
     | '/rec-resource/$id/overview/edit'
+    | '/rec-resource/$id/partners/edit'
     | '/rec-resource/$id/reservation/edit'
-    | '/rec-resource/$id/activities-features/'
+    | '/rec-resource/$id/activities-and-features/'
     | '/rec-resource/$id/advisories/'
     | '/rec-resource/$id/assets/'
     | '/rec-resource/$id/fees/'
     | '/rec-resource/$id/geospatial/'
+    | '/rec-resource/$id/notes/'
     | '/rec-resource/$id/overview/'
+    | '/rec-resource/$id/partners/'
     | '/rec-resource/$id/reservation/'
     | '/rec-resource/$id/fees/$feeId/edit'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  CreateNewRoute: typeof CreateNewRoute
   ExportsRoute: typeof ExportsRoute
+  RequestsRoute: typeof RequestsRoute
   RecResourceIdRoute: typeof RecResourceIdRouteWithChildren
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
+    '/': {
+      id: '/'
+      path: '/'
+      fullPath: '/'
+      preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/create-new': {
+      id: '/create-new'
+      path: '/create-new'
+      fullPath: '/create-new'
+      preLoaderRoute: typeof CreateNewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/exports': {
       id: '/exports'
       path: '/exports'
@@ -267,11 +370,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ExportsRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/': {
-      id: '/'
-      path: '/'
-      fullPath: '/'
-      preLoaderRoute: typeof IndexRouteImport
+    '/requests': {
+      id: '/requests'
+      path: '/requests'
+      fullPath: '/requests'
+      preLoaderRoute: typeof RequestsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/rec-resource/$id': {
@@ -288,81 +391,53 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof RecResourceIdIndexRouteImport
       parentRoute: typeof RecResourceIdRoute
     }
-    '/rec-resource/$id/files': {
-      id: '/rec-resource/$id/files'
-      path: '/files'
-      fullPath: '/rec-resource/$id/files'
-      preLoaderRoute: typeof RecResourceIdFilesRouteImport
+    '/rec-resource/$id/images-and-documents': {
+      id: '/rec-resource/$id/images-and-documents'
+      path: '/images-and-documents'
+      fullPath: '/rec-resource/$id/images-and-documents'
+      preLoaderRoute: typeof RecResourceIdImagesAndDocumentsRouteImport
       parentRoute: typeof RecResourceIdRoute
     }
-    '/rec-resource/$id/reservation/': {
-      id: '/rec-resource/$id/reservation/'
-      path: '/reservation'
-      fullPath: '/rec-resource/$id/reservation'
-      preLoaderRoute: typeof RecResourceIdReservationIndexRouteImport
+    '/rec-resource/$id/activities-and-features/': {
+      id: '/rec-resource/$id/activities-and-features/'
+      path: '/activities-and-features'
+      fullPath: '/rec-resource/$id/activities-and-features/'
+      preLoaderRoute: typeof RecResourceIdActivitiesAndFeaturesIndexRouteImport
       parentRoute: typeof RecResourceIdRoute
     }
-    '/rec-resource/$id/overview/': {
-      id: '/rec-resource/$id/overview/'
-      path: '/overview'
-      fullPath: '/rec-resource/$id/overview'
-      preLoaderRoute: typeof RecResourceIdOverviewIndexRouteImport
-      parentRoute: typeof RecResourceIdRoute
-    }
-    '/rec-resource/$id/geospatial/': {
-      id: '/rec-resource/$id/geospatial/'
-      path: '/geospatial'
-      fullPath: '/rec-resource/$id/geospatial'
-      preLoaderRoute: typeof RecResourceIdGeospatialIndexRouteImport
-      parentRoute: typeof RecResourceIdRoute
-    }
-    '/rec-resource/$id/fees/': {
-      id: '/rec-resource/$id/fees/'
-      path: '/fees'
-      fullPath: '/rec-resource/$id/fees'
-      preLoaderRoute: typeof RecResourceIdFeesIndexRouteImport
-      parentRoute: typeof RecResourceIdRoute
-    }
-    '/rec-resource/$id/assets/': {
-      id: '/rec-resource/$id/assets/'
-      path: '/assets'
-      fullPath: '/rec-resource/$id/assets'
-      preLoaderRoute: typeof RecResourceIdAssetsIndexRouteImport
+    '/rec-resource/$id/activities-and-features/edit': {
+      id: '/rec-resource/$id/activities-and-features/edit'
+      path: '/activities-and-features/edit'
+      fullPath: '/rec-resource/$id/activities-and-features/edit'
+      preLoaderRoute: typeof RecResourceIdActivitiesAndFeaturesEditRouteImport
       parentRoute: typeof RecResourceIdRoute
     }
     '/rec-resource/$id/advisories/': {
       id: '/rec-resource/$id/advisories/'
       path: '/advisories'
-      fullPath: '/rec-resource/$id/advisories'
+      fullPath: '/rec-resource/$id/advisories/'
       preLoaderRoute: typeof RecResourceIdAdvisoriesIndexRouteImport
       parentRoute: typeof RecResourceIdRoute
     }
-    '/rec-resource/$id/activities-features/': {
-      id: '/rec-resource/$id/activities-features/'
-      path: '/activities-features'
-      fullPath: '/rec-resource/$id/activities-features'
-      preLoaderRoute: typeof RecResourceIdActivitiesFeaturesIndexRouteImport
+    '/rec-resource/$id/assets/': {
+      id: '/rec-resource/$id/assets/'
+      path: '/assets'
+      fullPath: '/rec-resource/$id/assets/'
+      preLoaderRoute: typeof RecResourceIdAssetsIndexRouteImport
       parentRoute: typeof RecResourceIdRoute
     }
-    '/rec-resource/$id/reservation/edit': {
-      id: '/rec-resource/$id/reservation/edit'
-      path: '/reservation/edit'
-      fullPath: '/rec-resource/$id/reservation/edit'
-      preLoaderRoute: typeof RecResourceIdReservationEditRouteImport
+    '/rec-resource/$id/assets/edit': {
+      id: '/rec-resource/$id/assets/edit'
+      path: '/assets/edit'
+      fullPath: '/rec-resource/$id/assets/edit'
+      preLoaderRoute: typeof RecResourceIdAssetsEditRouteImport
       parentRoute: typeof RecResourceIdRoute
     }
-    '/rec-resource/$id/overview/edit': {
-      id: '/rec-resource/$id/overview/edit'
-      path: '/overview/edit'
-      fullPath: '/rec-resource/$id/overview/edit'
-      preLoaderRoute: typeof RecResourceIdOverviewEditRouteImport
-      parentRoute: typeof RecResourceIdRoute
-    }
-    '/rec-resource/$id/geospatial/edit': {
-      id: '/rec-resource/$id/geospatial/edit'
-      path: '/geospatial/edit'
-      fullPath: '/rec-resource/$id/geospatial/edit'
-      preLoaderRoute: typeof RecResourceIdGeospatialEditRouteImport
+    '/rec-resource/$id/fees/': {
+      id: '/rec-resource/$id/fees/'
+      path: '/fees'
+      fullPath: '/rec-resource/$id/fees/'
+      preLoaderRoute: typeof RecResourceIdFeesIndexRouteImport
       parentRoute: typeof RecResourceIdRoute
     }
     '/rec-resource/$id/fees/add': {
@@ -372,11 +447,74 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof RecResourceIdFeesAddRouteImport
       parentRoute: typeof RecResourceIdRoute
     }
-    '/rec-resource/$id/activities-features/edit': {
-      id: '/rec-resource/$id/activities-features/edit'
-      path: '/activities-features/edit'
-      fullPath: '/rec-resource/$id/activities-features/edit'
-      preLoaderRoute: typeof RecResourceIdActivitiesFeaturesEditRouteImport
+    '/rec-resource/$id/geospatial/': {
+      id: '/rec-resource/$id/geospatial/'
+      path: '/geospatial'
+      fullPath: '/rec-resource/$id/geospatial/'
+      preLoaderRoute: typeof RecResourceIdGeospatialIndexRouteImport
+      parentRoute: typeof RecResourceIdRoute
+    }
+    '/rec-resource/$id/geospatial/edit': {
+      id: '/rec-resource/$id/geospatial/edit'
+      path: '/geospatial/edit'
+      fullPath: '/rec-resource/$id/geospatial/edit'
+      preLoaderRoute: typeof RecResourceIdGeospatialEditRouteImport
+      parentRoute: typeof RecResourceIdRoute
+    }
+    '/rec-resource/$id/notes/': {
+      id: '/rec-resource/$id/notes/'
+      path: '/notes'
+      fullPath: '/rec-resource/$id/notes/'
+      preLoaderRoute: typeof RecResourceIdNotesIndexRouteImport
+      parentRoute: typeof RecResourceIdRoute
+    }
+    '/rec-resource/$id/notes/edit': {
+      id: '/rec-resource/$id/notes/edit'
+      path: '/notes/edit'
+      fullPath: '/rec-resource/$id/notes/edit'
+      preLoaderRoute: typeof RecResourceIdNotesEditRouteImport
+      parentRoute: typeof RecResourceIdRoute
+    }
+    '/rec-resource/$id/overview/': {
+      id: '/rec-resource/$id/overview/'
+      path: '/overview'
+      fullPath: '/rec-resource/$id/overview/'
+      preLoaderRoute: typeof RecResourceIdOverviewIndexRouteImport
+      parentRoute: typeof RecResourceIdRoute
+    }
+    '/rec-resource/$id/overview/edit': {
+      id: '/rec-resource/$id/overview/edit'
+      path: '/overview/edit'
+      fullPath: '/rec-resource/$id/overview/edit'
+      preLoaderRoute: typeof RecResourceIdOverviewEditRouteImport
+      parentRoute: typeof RecResourceIdRoute
+    }
+    '/rec-resource/$id/partners/': {
+      id: '/rec-resource/$id/partners/'
+      path: '/partners'
+      fullPath: '/rec-resource/$id/partners/'
+      preLoaderRoute: typeof RecResourceIdPartnersIndexRouteImport
+      parentRoute: typeof RecResourceIdRoute
+    }
+    '/rec-resource/$id/partners/edit': {
+      id: '/rec-resource/$id/partners/edit'
+      path: '/partners/edit'
+      fullPath: '/rec-resource/$id/partners/edit'
+      preLoaderRoute: typeof RecResourceIdPartnersEditRouteImport
+      parentRoute: typeof RecResourceIdRoute
+    }
+    '/rec-resource/$id/reservation/': {
+      id: '/rec-resource/$id/reservation/'
+      path: '/reservation'
+      fullPath: '/rec-resource/$id/reservation/'
+      preLoaderRoute: typeof RecResourceIdReservationIndexRouteImport
+      parentRoute: typeof RecResourceIdRoute
+    }
+    '/rec-resource/$id/reservation/edit': {
+      id: '/rec-resource/$id/reservation/edit'
+      path: '/reservation/edit'
+      fullPath: '/rec-resource/$id/reservation/edit'
+      preLoaderRoute: typeof RecResourceIdReservationEditRouteImport
       parentRoute: typeof RecResourceIdRoute
     }
     '/rec-resource/$id/fees/$feeId/edit': {
@@ -390,39 +528,49 @@ declare module '@tanstack/react-router' {
 }
 
 interface RecResourceIdRouteChildren {
-  RecResourceIdFilesRoute: typeof RecResourceIdFilesRoute
+  RecResourceIdImagesAndDocumentsRoute: typeof RecResourceIdImagesAndDocumentsRoute
   RecResourceIdIndexRoute: typeof RecResourceIdIndexRoute
-  RecResourceIdActivitiesFeaturesEditRoute: typeof RecResourceIdActivitiesFeaturesEditRoute
+  RecResourceIdActivitiesAndFeaturesEditRoute: typeof RecResourceIdActivitiesAndFeaturesEditRoute
+  RecResourceIdAssetsEditRoute: typeof RecResourceIdAssetsEditRoute
   RecResourceIdFeesAddRoute: typeof RecResourceIdFeesAddRoute
   RecResourceIdGeospatialEditRoute: typeof RecResourceIdGeospatialEditRoute
+  RecResourceIdNotesEditRoute: typeof RecResourceIdNotesEditRoute
   RecResourceIdOverviewEditRoute: typeof RecResourceIdOverviewEditRoute
+  RecResourceIdPartnersEditRoute: typeof RecResourceIdPartnersEditRoute
   RecResourceIdReservationEditRoute: typeof RecResourceIdReservationEditRoute
-  RecResourceIdActivitiesFeaturesIndexRoute: typeof RecResourceIdActivitiesFeaturesIndexRoute
+  RecResourceIdActivitiesAndFeaturesIndexRoute: typeof RecResourceIdActivitiesAndFeaturesIndexRoute
   RecResourceIdAdvisoriesIndexRoute: typeof RecResourceIdAdvisoriesIndexRoute
   RecResourceIdAssetsIndexRoute: typeof RecResourceIdAssetsIndexRoute
   RecResourceIdFeesIndexRoute: typeof RecResourceIdFeesIndexRoute
   RecResourceIdGeospatialIndexRoute: typeof RecResourceIdGeospatialIndexRoute
+  RecResourceIdNotesIndexRoute: typeof RecResourceIdNotesIndexRoute
   RecResourceIdOverviewIndexRoute: typeof RecResourceIdOverviewIndexRoute
+  RecResourceIdPartnersIndexRoute: typeof RecResourceIdPartnersIndexRoute
   RecResourceIdReservationIndexRoute: typeof RecResourceIdReservationIndexRoute
   RecResourceIdFeesFeeIdEditRoute: typeof RecResourceIdFeesFeeIdEditRoute
 }
 
 const RecResourceIdRouteChildren: RecResourceIdRouteChildren = {
-  RecResourceIdFilesRoute: RecResourceIdFilesRoute,
+  RecResourceIdImagesAndDocumentsRoute: RecResourceIdImagesAndDocumentsRoute,
   RecResourceIdIndexRoute: RecResourceIdIndexRoute,
-  RecResourceIdActivitiesFeaturesEditRoute:
-    RecResourceIdActivitiesFeaturesEditRoute,
+  RecResourceIdActivitiesAndFeaturesEditRoute:
+    RecResourceIdActivitiesAndFeaturesEditRoute,
+  RecResourceIdAssetsEditRoute: RecResourceIdAssetsEditRoute,
   RecResourceIdFeesAddRoute: RecResourceIdFeesAddRoute,
   RecResourceIdGeospatialEditRoute: RecResourceIdGeospatialEditRoute,
+  RecResourceIdNotesEditRoute: RecResourceIdNotesEditRoute,
   RecResourceIdOverviewEditRoute: RecResourceIdOverviewEditRoute,
+  RecResourceIdPartnersEditRoute: RecResourceIdPartnersEditRoute,
   RecResourceIdReservationEditRoute: RecResourceIdReservationEditRoute,
-  RecResourceIdActivitiesFeaturesIndexRoute:
-    RecResourceIdActivitiesFeaturesIndexRoute,
+  RecResourceIdActivitiesAndFeaturesIndexRoute:
+    RecResourceIdActivitiesAndFeaturesIndexRoute,
   RecResourceIdAdvisoriesIndexRoute: RecResourceIdAdvisoriesIndexRoute,
   RecResourceIdAssetsIndexRoute: RecResourceIdAssetsIndexRoute,
   RecResourceIdFeesIndexRoute: RecResourceIdFeesIndexRoute,
   RecResourceIdGeospatialIndexRoute: RecResourceIdGeospatialIndexRoute,
+  RecResourceIdNotesIndexRoute: RecResourceIdNotesIndexRoute,
   RecResourceIdOverviewIndexRoute: RecResourceIdOverviewIndexRoute,
+  RecResourceIdPartnersIndexRoute: RecResourceIdPartnersIndexRoute,
   RecResourceIdReservationIndexRoute: RecResourceIdReservationIndexRoute,
   RecResourceIdFeesFeeIdEditRoute: RecResourceIdFeesFeeIdEditRoute,
 }
@@ -433,7 +581,9 @@ const RecResourceIdRouteWithChildren = RecResourceIdRoute._addFileChildren(
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  CreateNewRoute: CreateNewRoute,
   ExportsRoute: ExportsRoute,
+  RequestsRoute: RequestsRoute,
   RecResourceIdRoute: RecResourceIdRouteWithChildren,
 }
 export const routeTree = rootRouteImport

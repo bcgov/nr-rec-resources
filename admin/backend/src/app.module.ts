@@ -14,7 +14,10 @@ import { UserContextModule } from './common/modules/user-context/user-context.mo
 import { HealthController } from './health.controller';
 import { ActModule } from './act/act.module';
 import { BcgwModule } from './bcgw/bcgw.module';
+import { PartnerModule } from './partner/partner.module';
 import { PrismaService } from './prisma.service';
+import { SncscModule } from './sncsc/sncsc.module';
+import { ExhibitAModule } from './exhibit-a/exhibit-a.module';
 
 @Module({
   imports: [
@@ -26,6 +29,9 @@ import { PrismaService } from './prisma.service';
     RecreationResourceModule,
     ActModule,
     BcgwModule,
+    SncscModule,
+    ExhibitAModule,
+    PartnerModule,
     UserContextModule,
     ApiMetricsModule.forRoot({
       namespacePrefix: ADMIN_METRIC_NAMESPACE_NAME_PREFIX,

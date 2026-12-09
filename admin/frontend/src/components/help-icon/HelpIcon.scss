@@ -31,9 +31,19 @@
     --bs-tooltip-bg: #ffffff;
     --bs-tooltip-color: #1a1a1a;
     --bs-tooltip-opacity: 1;
+    z-index: 1015; // below the modal (z-index: 1055), below the header (z-index: 1050) and below the edit banner (z-index: 1020)
 
     filter: drop-shadow(0px 0.6px 1.8px rgba(0, 0, 0, 0.1))
       drop-shadow(0px 3.2px 7.2px rgba(0, 0, 0, 0.13));
+
+    &.tooltip {
+      pointer-events: auto !important;
+    }
+
+    &,
+    * {
+      pointer-events: auto;
+    }
 
     .tooltip-inner {
       width: min(227px, calc(100vw - 2rem));

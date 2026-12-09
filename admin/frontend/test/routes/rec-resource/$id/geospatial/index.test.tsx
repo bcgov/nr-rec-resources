@@ -16,7 +16,6 @@ const mockRoleRouteGuard = vi.fn(
 vi.mock('@/components/auth', () => ({
   RoleRouteGuard: (props: {
     children: React.ReactNode;
-    requireAll: string[];
     requireAny: string[];
     redirectTo: string;
   }) => mockRoleRouteGuard(props),
@@ -33,9 +32,13 @@ describe('RecResource Geospatial Index Route', () => {
     ).toBeInTheDocument();
     expect(mockRoleRouteGuard).toHaveBeenCalledWith(
       expect.objectContaining({
-        requireAll: ['rst-developer'],
-        requireAny: ['rst-viewer', 'rst-admin'],
-        redirectTo: '/rec-resource/REC123/files',
+        requireAny: [
+          'rst-idir-viewer',
+          'rst-viewer',
+          'rst-admin',
+          'rst-super-admin',
+        ],
+        redirectTo: '/rec-resource/REC123/images-and-documents',
         children: expect.anything(),
       }),
     );

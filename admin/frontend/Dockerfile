@@ -8,12 +8,14 @@ ARG VITE_KEYCLOAK_AUTH_SERVER_URL
 ARG VITE_KEYCLOAK_REALM
 ARG VITE_KEYCLOAK_CLIENT_ID
 ARG VITE_STAFF_ADMIN_URL
+ARG VITE_SNCSC_WEB_URL
 
 ENV VITE_DEPLOYMENT_ENV=$VITE_DEPLOYMENT_ENV
 ENV VITE_KEYCLOAK_AUTH_SERVER_URL=$VITE_KEYCLOAK_AUTH_SERVER_URL
 ENV VITE_KEYCLOAK_REALM=$VITE_KEYCLOAK_REALM
 ENV VITE_KEYCLOAK_CLIENT_ID=$VITE_KEYCLOAK_CLIENT_ID
 ENV VITE_STAFF_ADMIN_URL=$VITE_STAFF_ADMIN_URL
+ENV VITE_SNCSC_WEB_URL=$VITE_SNCSC_WEB_URL
 
 # Copy root package.json and package-lock.json first (workspace root)
 COPY package.json package-lock.json ./
@@ -38,7 +40,7 @@ WORKDIR /app/admin/frontend
 RUN npm run deploy
 
 # Deploy using Caddy to host static files
-FROM caddy:2.10.2-alpine
+FROM caddy:2.11.4-alpine
 RUN apk add --no-cache ca-certificates
 
 COPY --from=build /app/admin/frontend/dist /srv

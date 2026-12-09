@@ -20,6 +20,7 @@ import './Header.scss';
 import { faArrowUpRightFromSquare } from '@fortawesome/pro-regular-svg-icons';
 import { IconProp } from '@fortawesome/fontawesome-svg-core';
 import { useNavigate } from '@tanstack/react-router';
+import { useAuthorizations } from '@/hooks/useAuthorizations';
 
 /**
  * A custom menu toggle component for the header dropdown.
@@ -84,7 +85,11 @@ const renderMenuToggle = (fullName: string) =>
 export const Header = () => {
   const navigate = useNavigate();
   const { user, authService } = useAuthContext();
+  const { isSuperAdmin } = useAuthorizations();
   const fullName = authService.getUserFullName();
+  const visibleMenuLinks = menuLinks.filter(
+    (link) => !link.superAdminOnly || isSuperAdmin,
+  );
 
   return (
     <div className={`header main`}>
@@ -95,13 +100,13 @@ export const Header = () => {
           <>
             <Image
               src="/images/rst-mobile.svg"
-              alt="Recreation Sites and Trails BC Logo"
+              alt="Recreation Sites and Trails BC logo"
               className="d-lg-none d-sm-block header__logo header__logo--mobile"
             />
 
             <Image
               src="/images/RST_nav_logo.svg"
-              alt="Recreation Sites and Trails BC Logo"
+              alt="Recreation Sites and Trails BC logo"
               className="d-none d-lg-block header__logo"
             />
           </>
@@ -131,7 +136,7 @@ export const Header = () => {
                       </DropdownItem>
                     )}
                     <div className="d-md-none">
-                      {menuLinks.map((link) => {
+                      {visibleMenuLinks.map((link) => {
                         return (
                           <DropdownItem
                             className="dropdown-menu-item"

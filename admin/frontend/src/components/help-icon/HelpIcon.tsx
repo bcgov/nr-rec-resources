@@ -24,6 +24,10 @@ const store = {
   },
 };
 
+export function dismissActiveHelp() {
+  store.setActiveId(null);
+}
+
 /** Small inline ? badge that shows a tooltip on click (only one open at a time) */
 export function HelpIcon({ text, id }: HelpIconProps) {
   const show = useSyncExternalStore(store.subscribe, store.getSnapshot) === id;
@@ -31,6 +35,14 @@ export function HelpIcon({ text, id }: HelpIconProps) {
   const stop = (e: React.SyntheticEvent) => {
     e.preventDefault();
     e.stopPropagation();
+  };
+
+  const stopPropagation = (e: React.SyntheticEvent) => {
+    e.stopPropagation();
+  };
+
+  const toggle = () => {
+    store.setActiveId(show ? null : id);
   };
 
   return (
@@ -42,7 +54,13 @@ export function HelpIcon({ text, id }: HelpIconProps) {
       rootClose
       overlay={
         <Tooltip id={`tooltip-${id}`} className="help-icon__tooltip">
-          {text}
+          <div
+            onClick={stopPropagation}
+            onMouseDown={stopPropagation}
+            onKeyDown={stopPropagation}
+          >
+            {text}
+          </div>
         </Tooltip>
       }
     >
@@ -51,12 +69,15 @@ export function HelpIcon({ text, id }: HelpIconProps) {
         aria-label="Help"
         role="button"
         tabIndex={0}
-        onClick={stop}
+        onClick={(e) => {
+          stop(e);
+          toggle();
+        }}
         onMouseDown={stop}
         onKeyDown={(e) => {
           if (e.key === 'Enter' || e.key === ' ') {
             stop(e);
-            store.setActiveId(show ? null : id);
+            toggle();
           }
         }}
       >

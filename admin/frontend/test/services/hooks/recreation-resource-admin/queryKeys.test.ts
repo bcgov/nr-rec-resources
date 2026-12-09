@@ -1,3 +1,4 @@
+import { describe, it, expect } from 'vitest';
 import { RECREATION_RESOURCE_QUERY_KEYS } from '@/services/hooks/recreation-resource-admin/queryKeys';
 
 describe('RECREATION_RESOURCE_QUERY_KEYS', () => {
@@ -22,6 +23,7 @@ describe('RECREATION_RESOURCE_QUERY_KEYS', () => {
       'file-details',
       'RDKA',
       'SIT',
+      false,
       50,
     ]);
   });
@@ -34,8 +36,32 @@ describe('RECREATION_RESOURCE_QUERY_KEYS', () => {
       '',
       '',
       '',
+      false,
       0,
     ]);
+  });
+
+  // The archived toggle has to change the key, or React Query would serve the
+  // previous result when the user flips it.
+  it('varies the preview key by includeArchived', () => {
+    const base = {
+      dataset: 'file-details',
+      district: 'RDKA',
+      resourceType: 'SIT',
+      limit: 50,
+    };
+
+    expect(
+      RECREATION_RESOURCE_QUERY_KEYS.exportPreview({
+        ...base,
+        includeArchived: true,
+      }),
+    ).not.toEqual(
+      RECREATION_RESOURCE_QUERY_KEYS.exportPreview({
+        ...base,
+        includeArchived: false,
+      }),
+    );
   });
 
   it('builds option and detail keys', () => {
@@ -83,6 +109,11 @@ describe('RECREATION_RESOURCE_QUERY_KEYS', () => {
       'reservation',
       'abc',
     ]);
+    expect(RECREATION_RESOURCE_QUERY_KEYS.partners('abc')).toEqual([
+      'recreation-resource-admin',
+      'partners',
+      'abc',
+    ]);
     expect(RECREATION_RESOURCE_QUERY_KEYS.trails('abc')).toEqual([
       'recreation-resource-admin',
       'trails',
@@ -95,6 +126,19 @@ describe('RECREATION_RESOURCE_QUERY_KEYS', () => {
     ]);
     expect(RECREATION_RESOURCE_QUERY_KEYS.all).toEqual([
       'recreation-resource-admin',
+    ]);
+    expect(RECREATION_RESOURCE_QUERY_KEYS.nextRecResourceId()).toEqual([
+      'recreation-resource-admin',
+      'next-rec-resource-id',
+    ]);
+    expect(RECREATION_RESOURCE_QUERY_KEYS.pendingRequests()).toEqual([
+      'recreation-resource-admin',
+      'pending-requests',
+    ]);
+    expect(RECREATION_RESOURCE_QUERY_KEYS.exhibitADocs('abc')).toEqual([
+      'recreation-resource-admin',
+      'exhibit-a-docs',
+      'abc',
     ]);
     expect(RECREATION_RESOURCE_QUERY_KEYS.assets('abc')).toEqual([
       'recreation-resource-admin',

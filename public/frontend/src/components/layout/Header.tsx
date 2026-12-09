@@ -8,11 +8,13 @@ import { trackClickEvent } from '@shared/utils';
 import { ExternalLink } from '@shared/components/links';
 import { EnvironmentBanner } from '@shared/components/environment-banner';
 import { ROUTE_PATHS } from '@/constants/routes';
+import { EXTERNAL_LINKS } from '@/constants/urls';
 import { HEADER_LINKS, HeaderLink } from '@/components/layout/constants';
 import '@/components/layout/Header.scss';
 import '@shared/components/environment-banner/EnvironmentBanner.scss';
 import {
   MATOMO_ACTION_MAPVIEW_HOME,
+  MATOMO_CATEGORY_FEEDBACK,
   MATOMO_CATEGORY_MAP_VIEW,
   MATOMO_NAME_MAPVIEW_HOME,
 } from '@/constants/analytics';
@@ -25,7 +27,7 @@ const Header = () => {
     trackClickEvent({
       category: 'Header Navigation',
       name: `Sub Header - ${linkLabel}`,
-    });
+    })();
 
     if (linkLabel === 'Search by map') {
       trackClickEvent({
@@ -37,10 +39,24 @@ const Header = () => {
   };
 
   const handleHeaderExternalLinkClick = (link: HeaderLink) => {
-    trackClickEvent({
-      category: 'outlinks',
-      name: `Sub Header - ${link.label}`,
-    });
+    if (link.url !== EXTERNAL_LINKS.FEEDBACK_FORM) {
+      trackClickEvent({
+        category: 'outlinks',
+        name: `Sub Header - ${link.label}`,
+      })();
+    }
+
+    if (link.url === EXTERNAL_LINKS.FEEDBACK_FORM) {
+      const pageTitle =
+        typeof document !== 'undefined' ? `${document.title ?? ''}` : '';
+      const [pageTitleSegment = ''] = pageTitle.split('|');
+
+      trackClickEvent({
+        category: MATOMO_CATEGORY_FEEDBACK,
+        action: 'Header',
+        name: `Header - ${pageTitleSegment.trim() || 'Unknown page'}`,
+      })();
+    }
   };
 
   const handleHamburgerMenuToggle = () => {

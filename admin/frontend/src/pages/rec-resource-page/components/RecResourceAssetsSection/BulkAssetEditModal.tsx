@@ -1,12 +1,14 @@
 import { Col, Form, InputGroup, Modal, Row } from 'react-bootstrap';
-import { CustomButton } from '@/components';
+import { CustomButton, HelpIcon } from '@/components';
 import './BulkAssetEditModal.scss';
 import { AssetTypeGroup } from './assetTypeGrouping';
 import { Checkbox } from '@bcgov/design-system-react-components';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { CampsiteGroup } from './campsiteGrouping';
 import { useBulkUpdateAssets } from '@/services/hooks/recreation-resource-admin';
 import { AssetCode } from './types';
+import { ACTUAL_VALUE_HELP_TEXT } from './helperTexts';
+import { getEndNumberOrString, showCampsideNumber } from './assetEditShared';
 
 interface BulkAssetEditModalProps {
   show: boolean;
@@ -48,21 +50,23 @@ export function BulkAssetEditModal({
     hasArea: false,
   });
 
-  const END_DIGITS_REGEX = /\d+$/;
+  const sortedAssetTypes = useMemo(
+    () =>
+      [...assetTypes].sort((a, b) =>
+        (a.description ?? '').localeCompare(b.description ?? ''),
+      ),
+    [assetTypes],
+  );
 
-  const getEndNumberOrString = (text: string | null) => {
-    if (!text) return text;
-    const match = END_DIGITS_REGEX.exec(text);
-    return match?.[0] ?? text;
-  };
-
-  const showCampsideNumber = (id: number) => {
-    const campsite = campsites.find((c) => c.campsite.asset_id === id);
-    if (campsite?.campsite.asset_name) {
-      return getEndNumberOrString(campsite?.campsite.asset_name);
-    }
-    return;
-  };
+  const sortedCampsites = useMemo(
+    () =>
+      [...campsites].sort((a, b) => {
+        const nameA = a.campsite.asset_name ?? '';
+        const nameB = b.campsite.asset_name ?? '';
+        return nameA.localeCompare(nameB);
+      }),
+    [campsites],
+  );
 
   const handleCheckboxChange = (assetId: number) => {
     setSelectedAssetIds((prev) =>
@@ -228,7 +232,7 @@ export function BulkAssetEditModal({
               onChange={(e) => selectAssetGroup(e.target.value)}
             >
               <option value="">Select asset type...</option>
-              {assetTypes.map((type) => (
+              {sortedAssetTypes.map((type) => (
                 <option key={type.structureCode} value={type.structureCode}>
                   {type.description}
                 </option>
@@ -242,10 +246,10 @@ export function BulkAssetEditModal({
 
   const step1 = (
     <>
-      <div className="bulk-asset-edit-modal__panel px-4 py-3 rounded-3">
+      <div className="bulk-asset-edit-modal__panel px-4 py-3">
         <div className="d-flex justify-content-between align-items-center">
           <h3 className="bulk-asset-edit-modal__subtitle panel-title mb-0">
-            Select Assets ({selectedAssetIds.length} of{' '}
+            Select assets ({selectedAssetIds.length} of{' '}
             {assetTypeGroup?.assets.length})
           </h3>
           <button
@@ -254,8 +258,8 @@ export function BulkAssetEditModal({
             onClick={toggleSelectAll}
           >
             {selectedAssetIds.length === assetTypeGroup?.assets.length
-              ? 'Clear All'
-              : 'Select All'}
+              ? 'Clear all'
+              : 'Select all'}
           </button>
         </div>
         <div className="row g-2 py-2">
@@ -351,13 +355,19 @@ export function BulkAssetEditModal({
             </Form.Group>
           </Col>
 
-          {/* Actual Value */}
+          {/* Actual value */}
           <Col>
             <Form.Group
               controlId="field-value"
               className="d-flex flex-column h-100"
             >
-              <Form.Label>Actual Value</Form.Label>
+              <Form.Label>
+                Actual value
+                <HelpIcon
+                  id="edit-actual-value-help"
+                  text={ACTUAL_VALUE_HELP_TEXT}
+                />
+              </Form.Label>
               <InputGroup className="custom-input-group mt-auto">
                 <InputGroup.Text>$</InputGroup.Text>
                 <Form.Control
@@ -372,7 +382,7 @@ export function BulkAssetEditModal({
             </Form.Group>
           </Col>
 
-          {/* Assign to Campsite */}
+          {/* Assign to campsite */}
           <Col>
             <Form.Group
               controlId="field-campsite"
@@ -387,7 +397,7 @@ export function BulkAssetEditModal({
                 }
               >
                 <option value="">Select campsite...</option>
-                {campsites.map((c) => {
+                {sortedCampsites.map((c) => {
                   return (
                     <option
                       value={c.campsite.asset_id}
@@ -470,11 +480,11 @@ export function BulkAssetEditModal({
                     </Col>
                   )}
 
-                  {/* Actual Value */}
+                  {/* Actual value */}
                   {checkChanges(asset.actual_value, editFields.actualValue) && (
                     <Col>
                       <div className="d-flex flex-column h-100">
-                        <div className="bold-field">Actual Value</div>
+                        <div className="bold-field">Actual value</div>
                         <div className="mt-auto">
                           {asset.actual_value
                             ? `$${asset.actual_value}`
@@ -490,16 +500,23 @@ export function BulkAssetEditModal({
                     </Col>
                   )}
 
-                  {/* Assign to Campsite */}
+                  {/* Assign to campsite */}
                   {checkChanges(asset.parent_id, editFields.campsiteId) && (
                     <Col>
                       <div className="d-flex flex-column h-100">
-                        <div className="bold-field">Assign to Campsite</div>
+                        <div className="bold-field">Assign to campsite</div>
                         <div className="mt-auto">
-                          {asset.parent_id ? asset.parent_id : 'N/A'} →{' '}
+                          {asset.parent_id
+                            ? showCampsideNumber(
+                                campsites,
+                                Number(asset.parent_id),
+                              )
+                            : 'N/A'}{' '}
+                          →{' '}
                           <span className="bold-field">
                             {editFields.campsiteId
                               ? showCampsideNumber(
+                                  campsites,
                                   Number(editFields.campsiteId),
                                 )
                               : 'N/A'}
@@ -525,7 +542,7 @@ export function BulkAssetEditModal({
     >
       <Modal.Header closeButton className="bulk-asset-edit-modal__header">
         <Modal.Title className="bulk-asset-edit-modal__title">
-          Bulk update
+          Update assets
         </Modal.Title>
       </Modal.Header>
       <Modal.Body className="bulk-asset-edit-modal__body">

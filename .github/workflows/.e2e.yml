@@ -21,6 +21,14 @@ on:
         type: boolean
         default: false
 
+permissions:
+  contents: read
+  id-token: write
+  packages: write
+  pull-requests: write
+  security-events: write
+  attestations: write
+
 jobs:
   playwright-e2e:
     name: Playwright e2e

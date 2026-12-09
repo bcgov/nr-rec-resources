@@ -1,8 +1,10 @@
-import { ROUTE_PATHS } from '@/constants/routes';
-import { RoleGuard } from '@/components/auth';
-import { ROLES } from '@/hooks/useAuthorizations';
 import { RecreationActivityDto } from '@/services/recreation-resource-admin/models';
-import { Link, useParams } from '@tanstack/react-router';
+import { InfoBanner } from '@/pages/rec-resource-page/components/shared/InfoBanner';
+import { NotVisibleOnPublicSiteBadge } from '@/pages/rec-resource-page/components/shared/NotVisibleOnPublicSiteBadge';
+import {
+  BETA_FEATURES_BANNER_TEXT,
+  BETA_FEATURES_BANNER_TITLE,
+} from '@/utils/helpText';
 import { Stack } from 'react-bootstrap';
 import { AdaptiveActivityList } from './AdaptiveActivityList';
 
@@ -15,24 +17,15 @@ export const RecResourceAdaptiveActivitiesSection = ({
   recResourceId,
   recreationActivities,
 }: RecResourceAdaptiveActivitiesSectionProps) => {
-  const { id: rec_resource_id } = useParams({ from: '/rec-resource/$id' });
-
   return (
     <Stack direction="vertical" gap={4}>
-      <div className="d-flex justify-content-between align-items-center">
-        <h2>Accessible activities</h2>
+      <InfoBanner variant="beta" title={BETA_FEATURES_BANNER_TITLE}>
+        {BETA_FEATURES_BANNER_TEXT}
+      </InfoBanner>
 
-        <RoleGuard requireAll={[ROLES.ADMIN]}>
-          <Link
-            to={ROUTE_PATHS.REC_RESOURCE_ACTIVITIES_FEATURES_EDIT.replace(
-              '$id',
-              rec_resource_id,
-            )}
-            className="btn btn-outline-primary"
-          >
-            Edit
-          </Link>
-        </RoleGuard>
+      <div className="d-flex align-items-center gap-2">
+        <h2 className="mb-0">Accessible activities</h2>
+        <NotVisibleOnPublicSiteBadge />
       </div>
 
       {!recreationActivities || recreationActivities.length === 0 ? (

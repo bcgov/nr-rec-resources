@@ -1,4 +1,9 @@
-import { AdminStatusBadge, CustomBadge, FileStatusBadge } from '@/components';
+import {
+  CustomBadge,
+  FileStatusBadge,
+  PUBLIC_ACCESS_STATUS_OPEN,
+  PublicAccessStatusBadge,
+} from '@/components';
 import { RecreationResourceDetailUIModel } from '@/services';
 import { COLOR_BLUE, COLOR_BLUE_LIGHT } from '@/styles/colors';
 import { FC } from 'react';
@@ -13,6 +18,10 @@ interface ResourceHeaderSectionProps {
 export const ResourceHeaderSection: FC<ResourceHeaderSectionProps> = ({
   recResource,
 }) => {
+  // No advisory means open, same as the search results table.
+  const publicAccessStatus =
+    recResource.access_status_grouplabel ?? PUBLIC_ACCESS_STATUS_OPEN;
+
   return (
     <Stack direction="vertical" className="resource-header-section" gap={2}>
       {/* section: name, rec id, status */}
@@ -33,12 +42,6 @@ export const ResourceHeaderSection: FC<ResourceHeaderSectionProps> = ({
             bgColor={COLOR_BLUE_LIGHT}
             textColor={COLOR_BLUE}
           />
-          {recResource.recreation_status_description && (
-            <AdminStatusBadge
-              label={recResource.recreation_status_description!}
-              statusCode={recResource.recreation_status_code ?? 1}
-            />
-          )}
           {recResource.rec_status_code && (
             <FileStatusBadge
               code={recResource.rec_status_code}
@@ -48,6 +51,7 @@ export const ResourceHeaderSection: FC<ResourceHeaderSectionProps> = ({
               }
             />
           )}
+          <PublicAccessStatusBadge label={publicAccessStatus} />
         </Stack>
       </Stack>
       <span className="fw-bold">{recResource.rec_resource_type}</span>
