@@ -1980,6 +1980,7 @@ describe('GeospatialService', () => {
         recreation_district_code: 'RDCC',
         natural_resource_district_code: 'DCC',
         rec_resource_name: 'Test Trail',
+        recreation_type_code: 'RTR',
         submitted_by: 'tester',
       };
 
