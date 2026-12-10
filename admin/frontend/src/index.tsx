@@ -7,6 +7,7 @@ import 'ol/ol.css';
 import 'ol-ext/dist/ol-ext.css';
 import '@/styles/global.scss';
 import App from '@/App';
+import { initMatomo } from '@/services/analytics/matomo';
 import {
   MAP_PROJECTION_BC_ALBERS,
   BC_ALBERS_PROJ4_DEF,
@@ -22,6 +23,8 @@ const root = createRoot(element);
 // Configure BC Albers projection for the map (needed for feature re-projection)
 proj4.defs(MAP_PROJECTION_BC_ALBERS, BC_ALBERS_PROJ4_DEF);
 register(proj4);
+
+initMatomo();
 
 root.render(
   <StrictMode>

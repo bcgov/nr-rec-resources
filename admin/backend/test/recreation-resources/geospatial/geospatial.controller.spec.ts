@@ -168,6 +168,9 @@ describe('GeospatialController', () => {
     ).toHaveBeenCalledWith('REC300', body);
     expect(geospatialServiceMock.findGeospatialDataById).toHaveBeenCalledWith(
       'REC300',
+      {
+        includePendingMapFeatures: true,
+      },
     );
     expect(res).toEqual(returned);
   });

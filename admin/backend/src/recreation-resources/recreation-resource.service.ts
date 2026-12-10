@@ -32,7 +32,10 @@ import {
 import { UpdateRecreationResourceDto } from './dtos/update-recreation-resource.dto';
 import { OPEN_STATUS } from './recreation-resource.constants';
 import { RecreationResourceRepository } from './recreation-resource.repository';
-import { formatRecreationResourceDetailResults } from './utils';
+import {
+  formatRecreationResourceDetailResults,
+  resolveRecreationResourceType,
+} from './utils';
 
 @Injectable()
 export class RecreationResourceService {
@@ -266,16 +269,15 @@ export class RecreationResourceService {
         },
       });
 
+    const resourceType = resolveRecreationResourceType(resource);
+
     const summary = {
       rec_resource_id: resource.rec_resource_id,
       name: resource.name ?? '',
       updated_at: resource.updated_at ?? undefined,
       closest_community: resource.closest_community ?? '',
-      rec_resource_type:
-        resource.recreation_resource_type_view_admin?.[0]?.description ?? '',
-      rec_resource_type_code:
-        resource.recreation_resource_type_view_admin?.[0]
-          ?.rec_resource_type_code ?? null,
+      rec_resource_type: resourceType?.description ?? '',
+      rec_resource_type_code: resourceType?.rec_resource_type_code ?? null,
       display_on_public_site: resource.display_on_public_site ?? undefined,
       recreation_status: {
         description:

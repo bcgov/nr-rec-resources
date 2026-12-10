@@ -113,6 +113,25 @@ const _recreationResourceSummarySelect = {
   display_on_public_site: true,
   updated_at: true,
   rec_status_code: true,
+  recreation_map_feature: {
+    where: {
+      current_ind: 'Y',
+      retirement_date: null,
+    } as any,
+    orderBy: [
+      { amend_status_date: 'desc' },
+      { updated_at: 'desc' },
+      { rmf_skey: 'desc' },
+    ],
+    select: {
+      recreation_resource_type_code: {
+        select: {
+          rec_resource_type_code: true,
+          description: true,
+        },
+      },
+    },
+  },
   recreation_resource_status_code_rel: {
     select: {
       description: true,
@@ -162,6 +181,25 @@ export const recreationResourceSummarySelect =
 
 const _recreationResourceSelect = {
   ..._baseRecreationResourceSelect,
+  recreation_map_feature: {
+    where: {
+      current_ind: 'Y',
+      retirement_date: null,
+    } as any,
+    orderBy: [
+      { amend_status_date: 'desc' },
+      { updated_at: 'desc' },
+      { rmf_skey: 'desc' },
+    ],
+    select: {
+      recreation_resource_type_code: {
+        select: {
+          rec_resource_type_code: true,
+          description: true,
+        },
+      },
+    },
+  },
   maintenance_standard_code: true,
   right_of_way: true,
   rec_status_code: true,
