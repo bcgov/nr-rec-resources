@@ -13,48 +13,76 @@ backends.
 
 Tests the public-facing API endpoints (search, resource detail, filters).
 
+Covered endpoints include:
+
+- `/v1/recreation-resource/search` (basic, paginated, filtered, multi-filter)
+- `/v1/recreation-resource/:id`
+- `/v1/recreation-resource/suggestions`
+- `/v1/recreation-resource/alphabetical`
+- `/v1/recreation-resource/summary`
+- `/v1/recreation-resource/geometry`
+- `/v1/recreation-resource/:id/site-operator`
+- `/sitemap.xml`
+
 ```bash
 # Local development (default: http://localhost:8000)
-cd tests/load && make load_test_public
+cd /Users/ayeshaayesha/nr-rec-resources
+make load_test_public
 
 # Custom server
-cd tests/load && make load_test_public PUBLIC_SERVER_HOST=https://dev.example.com
+make load_test_public SERVER_HOST=https://dev.example.com
 
 # Save results to CSV
-cd tests/load && make load_test_public SAVE_RESULTS=true
+make load_test_public SAVE_RESULTS=true
 ```
 
 ### Admin Backend Tests
 
 Tests admin-specific endpoints including image uploads and search/suggestions.
 
+Covered endpoints include:
+
+- `/api/recreation-resources/search`
+- `/api/recreation-resources/suggestions`
+- `/api/recreation-resources/next-rec-resource-id`
+- `/api/recreation-resources/pending-requests`
+- `/api/recreation-resources/:rec_resource_id`
+- `/api/recreation-resources/:rec_resource_id/spatial-submissions`
+- `/api/v1/recreation-resources/:rec_resource_id/images/*` (presign/finalize)
+- `/api/v1/recreation-resources/:rec_resource_id/docs/*` (presign/finalize)
+
 > **Important**: Admin endpoints are normally protected by authentication. For
 > load testing, temporarily disable auth guards on your target environment.
 
 ```bash
 # Local development (default: http://localhost:8001)
-cd tests/load && make load_test_admin
+cd /Users/ayeshaayesha/nr-rec-resources
+make load_test_admin
 
 # Custom server (e.g., dev environment with auth disabled)
-cd tests/load && make load_test_admin ADMIN_SERVER_HOST=https://admin-dev.example.com
+make load_test_admin SERVER_HOST=https://admin-dev.example.com
 
 # Save results to CSV
-cd tests/load && make load_test_admin SAVE_RESULTS=true
+make load_test_admin SAVE_RESULTS=true
 ```
 
 ### Run All Tests
 
 ```bash
-cd tests/load && make load_test_all
+cd /Users/ayeshaayesha/nr-rec-resources
+make load_test_all
+
+# Custom public and admin hosts
+make load_test_all SERVER_HOST=https://public-dev.example.com ADMIN_SERVER_HOST=https://admin-dev.example.com
 ```
 
 ### Load Profile
 
 Both test suites use ramping VU (virtual user) stages:
 
-- **Public**: Ramps up to 50 concurrent users at peak
-- **Admin**: Ramps up to 20 concurrent users at peak (admin traffic is typically
-  lower)
+- **Public**: 12 scenarios, each ramps to 50 VUs (global RPS capped at 450)
+- **Admin**: 8 scenarios (read endpoints ramp to 40 VUs, upload endpoints ramp
+  to 25 VUs)
 
 ### Thresholds
 
@@ -72,3 +100,23 @@ Results are saved to `k6_results/` when `SAVE_RESULTS=true`:
 
 - `public_load_test_results.csv`
 - `admin_load_test_results.csv`
+
+## Optional Environment Variables
+
+These can be passed to `make` (for example,
+`make load_test_public RESOURCE_IDS=REC1,REC2`):
+
+- **Public**
+  - `RESOURCE_IDS`: Comma-separated resource IDs used for `:id` endpoints
+  - `GEOMETRY_IDS_SMALL`: Comma-separated resource IDs used for smaller geometry
+    payloads
+  - `GEOMETRY_IDS_MEDIUM`: Comma-separated resource IDs used for medium geometry
+    payloads
+  - `SUGGESTION_TERMS`: Comma-separated search terms for suggestions endpoint
+  - `ALPHABETICAL_LETTERS`: Comma-separated letter set for alphabetical endpoint
+  - `GEO_POINTS`: Comma-separated `lat,lon` pairs used for location search
+    (format example: `49.28,-123.12`)
+- **Admin**
+  - `RESOURCE_IDS`: Comma-separated resource IDs used for resource-specific
+    routes
+  - `SEARCH_TERMS`: Comma-separated terms for search/suggestions scenarios
