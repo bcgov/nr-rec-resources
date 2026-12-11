@@ -2,6 +2,8 @@ import {
   buildRepairMutationDto,
   EMPTY_REPAIR_FORM,
   getRepairTitle,
+  hasRepairFormStationErrors,
+  isRepairFormEmpty,
   parseOptionalRepairNumber,
   RepairAddForm,
   RepairExpandToggle,
@@ -298,5 +300,81 @@ describe('repairShared', () => {
       screen.queryByText(STATION_COORDINATE_ERROR),
     ).not.toBeInTheDocument();
     expect(onSave).toHaveBeenCalledTimes(1);
+  });
+
+  it('treats a form as empty only when every field is blank', () => {
+    expect(isRepairFormEmpty(EMPTY_REPAIR_FORM)).toBe(true);
+    expect(isRepairFormEmpty({ ...EMPTY_REPAIR_FORM, actualCost: '  ' })).toBe(
+      true,
+    );
+    expect(isRepairFormEmpty({ ...EMPTY_REPAIR_FORM, actualCost: '5' })).toBe(
+      false,
+    );
+  });
+
+  it('flags invalid start or end stations', () => {
+    expect(hasRepairFormStationErrors(EMPTY_REPAIR_FORM)).toBe(false);
+    expect(
+      hasRepairFormStationErrors({
+        ...EMPTY_REPAIR_FORM,
+        startStation: '49.1, -128.3',
+        endStation: '49.2, -128.4',
+      }),
+    ).toBe(false);
+    expect(
+      hasRepairFormStationErrors({ ...EMPTY_REPAIR_FORM, startStation: 'bad' }),
+    ).toBe(true);
+    expect(
+      hasRepairFormStationErrors({ ...EMPTY_REPAIR_FORM, endStation: 'bad' }),
+    ).toBe(true);
+  });
+
+  describe('forceShowErrors', () => {
+    const renderForm = (form = EMPTY_REPAIR_FORM, isTrailAsset = false) =>
+      render(
+        <RepairAddForm
+          idSuffix="test"
+          repairCodes={repairCodes}
+          form={form}
+          isCreating={false}
+          isTrailAsset={isTrailAsset}
+          forceShowErrors
+          onFormChange={vi.fn()}
+          onCancel={vi.fn()}
+          onSave={vi.fn()}
+        />,
+      );
+
+    it('flags a missing repair type when other fields are filled', () => {
+      renderForm({ ...EMPTY_REPAIR_FORM, estimatedCost: '10' });
+
+      expect(screen.getByText('Select a repair type')).toBeInTheDocument();
+      expect(screen.getByLabelText('Repair type')).toHaveClass('is-invalid');
+    });
+
+    it('does not flag the repair type on an untouched form', () => {
+      renderForm();
+
+      expect(
+        screen.queryByText('Select a repair type'),
+      ).not.toBeInTheDocument();
+    });
+
+    it('does not flag the repair type once one is selected', () => {
+      renderForm({ ...EMPTY_REPAIR_FORM, repairCode: 'R1', actualCost: '3' });
+
+      expect(
+        screen.queryByText('Select a repair type'),
+      ).not.toBeInTheDocument();
+    });
+
+    it('shows station errors without a Save repair click', () => {
+      renderForm(
+        { ...EMPTY_REPAIR_FORM, repairCode: 'R1', startStation: 'bad' },
+        true,
+      );
+
+      expect(screen.getByText(STATION_COORDINATE_ERROR)).toBeInTheDocument();
+    });
   });
 });

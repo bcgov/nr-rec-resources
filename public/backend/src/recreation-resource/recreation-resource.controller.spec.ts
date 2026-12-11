@@ -207,20 +207,15 @@ describe('RecreationResourceController', () => {
       expect(findByClientNumber).not.toHaveBeenCalled();
     });
 
-    it('should return an error if the api call fails', async () => {
+    it('should return null if the api call fails', async () => {
       vi.spyOn(recService, 'findSiteOperatorClientNumber').mockResolvedValue(
         '01',
       );
       vi.spyOn(resourceService, 'findByClientNumber').mockRejectedValue(
         new HttpException('error', 500),
       );
-      try {
-        await controller.findSiteOperator('REC0001');
-        expect.unreachable('findSiteOperator should have thrown');
-      } catch (error) {
-        expect(error).toBeInstanceOf(HttpException);
-        expect((error as HttpException).getStatus()).toBe(500);
-      }
+
+      await expect(controller.findSiteOperator('REC0001')).resolves.toBeNull();
     });
   });
 
@@ -461,7 +456,7 @@ describe('RecreationResourceController', () => {
           site_point_geometry:
             '{"type":"Point","coordinates":[1517313.7088,514447.53]}',
           recreation_district: {
-            description: 'Boundary-South Okanagan',
+            description: 'South Okanagan – Boundary',
             district_code: 'RDBO',
           },
           recreation_resource_reservation_info: null,

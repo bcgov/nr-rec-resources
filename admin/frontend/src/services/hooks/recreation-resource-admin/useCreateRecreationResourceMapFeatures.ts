@@ -57,11 +57,17 @@ export function useCreateRecreationResourceMapFeatures() {
 
         return api.createRecreationResourceMapFeatures(requestParameters);
       })(),
-    onSuccess: (data, variables) => {
-      queryClient.setQueryData(
-        RECREATION_RESOURCE_QUERY_KEYS.geospatial(variables.recResourceId),
-        () => data,
-      );
+    onSuccess: (_data, variables) => {
+      void queryClient.invalidateQueries({
+        queryKey: RECREATION_RESOURCE_QUERY_KEYS.geospatial(
+          variables.recResourceId,
+        ),
+      });
+      void queryClient.invalidateQueries({
+        queryKey: RECREATION_RESOURCE_QUERY_KEYS.spatialSubmissions(
+          variables.recResourceId,
+        ),
+      });
       void queryClient.invalidateQueries({
         queryKey: RECREATION_RESOURCE_QUERY_KEYS.detail(
           variables.recResourceId,

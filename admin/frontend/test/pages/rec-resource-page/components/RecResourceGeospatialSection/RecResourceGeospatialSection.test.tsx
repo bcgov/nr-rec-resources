@@ -426,6 +426,19 @@ describe('RecResourceGeospatialSection', () => {
         latitude: 49.12,
         longitude: -123.65,
         total_area_hectares: 61.6545,
+        spatial_feature_geometry: [
+          JSON.stringify({
+            type: 'Polygon',
+            coordinates: [
+              [
+                [500000, 5480000],
+                [500100, 5480000],
+                [500100, 5480100],
+                [500000, 5480000],
+              ],
+            ],
+          }),
+        ],
       },
     });
 
@@ -438,7 +451,7 @@ describe('RecResourceGeospatialSection', () => {
     expect(screen.queryByText('Right-of-way width (m)')).toBeNull();
   });
 
-  it('renders measure items (total length, right-of-way) for trail resources', () => {
+  it('renders measure items (total length, area, right-of-way) for linear resources', () => {
     mockUseRecResource.mockReturnValue({
       recResource: { rec_status_code: 'OP', rec_resource_type_code: 'RTE' },
       isLoading: false,
@@ -452,6 +465,7 @@ describe('RecResourceGeospatialSection', () => {
         latitude: 49.12,
         longitude: -123.65,
         total_length_km: 41.103,
+        total_area_hectares: 61.6545,
         right_of_way_m: 15,
         spatial_feature_geometry: [
           JSON.stringify({
@@ -473,7 +487,49 @@ describe('RecResourceGeospatialSection', () => {
     expect(screen.getByText('Right-of-way width (m)')).toBeDefined();
     expect(screen.getByText('15.00')).toBeDefined();
 
-    expect(screen.queryByText('Total area (ha)')).toBeNull();
+    expect(screen.getByText('Total area (ha)')).toBeDefined();
+    expect(screen.getByText('61.6545')).toBeDefined();
+  });
+
+  it('renders linear metrics when mixed geometry starts with a polygon feature', () => {
+    mockUseRecResource.mockReturnValue({
+      recResource: { rec_status_code: 'OP', rec_resource_type_code: 'RTR' },
+      isLoading: false,
+      error: undefined,
+    });
+    mockUseGetRecreationResourceGeospatial.mockReturnValueOnce({
+      data: {
+        total_length_km: 12.5,
+        total_area_hectares: 25,
+        right_of_way_m: 20,
+        spatial_feature_geometry: [
+          JSON.stringify({
+            type: 'Polygon',
+            coordinates: [
+              [
+                [500000, 5480000],
+                [500100, 5480000],
+                [500100, 5480100],
+                [500000, 5480000],
+              ],
+            ],
+          }),
+          JSON.stringify({
+            type: 'LineString',
+            coordinates: [
+              [500000, 5480000],
+              [500100, 5480100],
+            ],
+          }),
+        ],
+      },
+    });
+
+    render(<RecResourceGeospatialSection />);
+
+    expect(screen.getByText('Total length (km)')).toBeInTheDocument();
+    expect(screen.getByText('Right-of-way width (m)')).toBeInTheDocument();
+    expect(screen.getByText('Total area (ha)')).toBeInTheDocument();
   });
 
   it('renders SNCSC reference link using status_request_guid when present', () => {
@@ -672,6 +728,38 @@ describe('RecResourceGeospatialSection', () => {
     expect(screen.getByTestId('mock-spatial-submission')).toBeDefined();
   });
 
+  it('disables Create new when there is already a pending spatial submission', () => {
+    mockUseGetPendingMapFeatureRequests.mockReturnValueOnce({
+      data: {
+        data: [
+          {
+            submission_id: 'SUB-PENDING-ONLY',
+            rec_resource_id: 'REC0001',
+            amend_status_code: 'PND',
+            feature_count: 1,
+            geometry_types: ['Polygon'],
+          },
+        ],
+        total: 1,
+      },
+      isLoading: false,
+      isFetching: false,
+    });
+
+    render(<RecResourceGeospatialSection />);
+
+    const createButton = screen.getByRole('button', { name: 'Create new' });
+    expect(createButton).toBeDisabled();
+    expect(
+      screen.getByText(
+        /A pending spatial submission already exists\. Wait until it is processed before creating a new request\./i,
+      ),
+    ).toBeInTheDocument();
+
+    fireEvent.click(createButton);
+    expect(screen.queryByTestId('mock-spatial-submission')).toBeNull();
+  });
+
   it('closes compact create form when child calls onCancel', () => {
     render(<RecResourceGeospatialSection />);
 
@@ -709,6 +797,37 @@ describe('RecResourceGeospatialSection', () => {
     render(<RecResourceGeospatialSection />);
 
     expect(screen.getByRole('button', { name: /Upload/i })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /Regenerate/i })).toBeDisabled();
+  });
+
+  it('disables Exhibit A upload and regenerate for rejected submissions', () => {
+    mockUseAuthorizations.mockReturnValue({
+      canView: true,
+      canEdit: true,
+      isSuperAdmin: true,
+      canViewSensitiveInfo: true,
+    });
+    mockUseGetPendingMapFeatureRequests.mockReturnValue({
+      data: {
+        data: [
+          {
+            submission_id: 'SUB-REJECTED',
+            application_guid: 'app-guid-rejected',
+            rec_resource_id: 'REC0001',
+            amend_status_code: 'REJ',
+            feature_count: 1,
+            geometry_types: ['Polygon'],
+          },
+        ],
+        total: 1,
+      },
+    });
+
+    render(<RecResourceGeospatialSection />);
+
+    expect(
+      screen.getByRole('button', { name: /Upload Exhibit A/i }),
+    ).toBeDisabled();
     expect(screen.getByRole('button', { name: /Regenerate/i })).toBeDisabled();
   });
 
@@ -957,7 +1076,7 @@ describe('RecResourceGeospatialSection', () => {
             submission_id: 'SUB-8',
             application_guid: 'app-guid-8',
             rec_resource_id: 'REC0001',
-            amend_status_code: 'APPROVED_NEW',
+            amend_status_code: 'APP',
             feature_count: 1,
             geometry_types: ['Polygon'],
             requested_at: '2026-11-01T12:00:00Z',
@@ -1387,6 +1506,7 @@ describe('RecResourceGeospatialSection', () => {
         url: 'https://example.com/exhibit-a-doc.pdf',
         extension: 'pdf',
       }),
+      recResourceId: 'REC0001',
     });
   });
 

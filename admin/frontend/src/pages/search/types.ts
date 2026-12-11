@@ -9,8 +9,8 @@ export interface AdminSearchFilters {
   type: string[];
   district: string[];
   activities: string[];
-  status: string[];
   closestCommunity: string[];
+  visibleOnWebsite?: string;
   establishment_date_from?: string;
   establishment_date_to?: string;
   access: string[];
@@ -44,8 +44,6 @@ export interface AdminSearchResultRow {
   feeType: string;
   definedCampsites: string;
   closestCommunity: string;
-  status: string;
-  statusCode: number;
   recStatusCode?: string | null;
   recStatusDescription?: string | null;
   visible: boolean;
