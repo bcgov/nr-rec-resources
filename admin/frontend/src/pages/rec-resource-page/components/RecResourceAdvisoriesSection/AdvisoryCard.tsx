@@ -26,6 +26,10 @@ type AdvisoryCardProps = {
   staffAdminUrl: string;
 };
 
+// advisory dates are BC events authored in Pacific time, so the calendar date
+// staff picked is the one every viewer should see
+const PACIFIC = { timeZone: 'America/Vancouver' } as const;
+
 const getUrgencyIcon = (urgency: string) => {
   switch (urgency) {
     case 'High':
@@ -131,7 +135,9 @@ export const AdvisoryCard = ({
                 <FontAwesomeIcon icon={faCalendar} aria-hidden="true" />
                 <span className="fw-semibold">Posted</span>
               </div>
-              <div>{formatDateFull(advisory.advisory_date) ?? '-'}</div>
+              <div>
+                {formatDateFull(advisory.advisory_date, PACIFIC) ?? '-'}
+              </div>
             </Stack>
           </Col>
           <Col xs={6} md={3}>
@@ -140,7 +146,7 @@ export const AdvisoryCard = ({
                 <FontAwesomeIcon icon={faCalendar} aria-hidden="true" />
                 <span className="fw-semibold">Expiry</span>
               </div>
-              <div>{formatDateFull(advisory.expiry_date) ?? '-'}</div>
+              <div>{formatDateFull(advisory.expiry_date, PACIFIC) ?? '-'}</div>
             </Stack>
           </Col>
           <Col xs={6} md={3}>
@@ -149,7 +155,7 @@ export const AdvisoryCard = ({
                 <FontAwesomeIcon icon={faCalendar} aria-hidden="true" />
                 <span className="fw-semibold">Last updated</span>
               </div>
-              <div>{formatDateFull(advisory.updated_date) ?? '-'}</div>
+              <div>{formatDateFull(advisory.updated_date, PACIFIC) ?? '-'}</div>
             </Stack>
           </Col>
           <Col xs={6} md={3}>
