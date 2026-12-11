@@ -968,6 +968,7 @@ describe('RecreationResourceService', () => {
       rec_resource_type_code: 'TRL',
       rec_status_description: 'Active',
       natural_resource_org_unit_name: 'Chilliwack Natural Resource District',
+      natural_resource_org_unit_code: 'DCC',
       access_status_grouplabel: 'Open',
     });
     expect(second).toEqual(first);
@@ -1159,6 +1160,7 @@ describe('RecreationResourceService - findOne', () => {
       recreation_structure: { has_toilet: true, has_table: true },
       recreation_district: { description: 'District', district_code: 'D1' },
       natural_resource_org_unit_name: 'Natural Resource Unit 1',
+      natural_resource_org_unit_code: 'NR1',
       licensee: '000105202 00 District Manager South Island (DSI)',
     });
 

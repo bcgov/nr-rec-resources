@@ -245,6 +245,12 @@ export interface RecreationResourceDetailDto {
    */
   natural_resource_org_unit_name: string | null;
   /**
+   * Short code of the natural resource district org unit
+   * @type {string}
+   * @memberof RecreationResourceDetailDto
+   */
+  natural_resource_org_unit_code?: string | null;
+  /**
    * Licensee display value resolved from the latest approved spatial submission org unit code
    * @type {string}
    * @memberof RecreationResourceDetailDto
@@ -422,6 +428,10 @@ export function RecreationResourceDetailDtoFromJSONTyped(
     rec_status_code: json['rec_status_code'],
     rec_status_description: json['rec_status_description'],
     natural_resource_org_unit_name: json['natural_resource_org_unit_name'],
+    natural_resource_org_unit_code:
+      json['natural_resource_org_unit_code'] == null
+        ? undefined
+        : json['natural_resource_org_unit_code'],
     licensee: json['licensee'] == null ? undefined : json['licensee'],
     access_status_grouplabel:
       json['access_status_grouplabel'] == null
@@ -497,6 +507,7 @@ export function RecreationResourceDetailDtoToJSONTyped(
     rec_status_code: value['rec_status_code'],
     rec_status_description: value['rec_status_description'],
     natural_resource_org_unit_name: value['natural_resource_org_unit_name'],
+    natural_resource_org_unit_code: value['natural_resource_org_unit_code'],
     licensee: value['licensee'],
     access_status_grouplabel: value['access_status_grouplabel'],
   };
