@@ -3,6 +3,7 @@ locals {
   rds_app_env    = (contains(["dev", "test", "prod"], var.app_env) ? var.app_env : "dev") # if app_env is not dev, test, or prod, default to dev
 
   db_master_creds = jsondecode(data.aws_secretsmanager_secret_version.db_master_creds_version.secret_string)
+  db_app_creds    = jsondecode(data.aws_secretsmanager_secret_version.db_app_creds_version.secret_string)
 
   storage_images_bucket = (
     can(data.terraform_remote_state.storage[0].outputs.images_bucket.name)
@@ -35,12 +36,20 @@ data "aws_secretsmanager_secret" "db_master_creds" {
   name = "aurora-postgis-db-master-creds-${var.target_env}_${local.rds_app_env}"
 }
 
+data "aws_secretsmanager_secret" "db_app_creds" {
+  name = "aurora-postgis-db-${var.app}-app-creds-${var.target_env}_${local.rds_app_env}"
+}
+
 data "aws_rds_cluster" "rds_cluster" {
   cluster_identifier = "qsawsc-aurora-cluster-${local.rds_app_env}"
 }
 
 data "aws_secretsmanager_secret_version" "db_master_creds_version" {
   secret_id = data.aws_secretsmanager_secret.db_master_creds.id
+}
+
+data "aws_secretsmanager_secret_version" "db_app_creds_version" {
+  secret_id = data.aws_secretsmanager_secret.db_app_creds.id
 }
 
 data "terraform_remote_state" "storage" {
@@ -153,11 +162,11 @@ resource "aws_ecs_task_definition" "node_api_task" {
         },
         {
           name  = "POSTGRES_USER"
-          value = local.db_master_creds.username
+          value = local.db_app_creds.username
         },
         {
           name  = "POSTGRES_PASSWORD"
-          value = local.db_master_creds.password
+          value = local.db_app_creds.password
         },
         {
           name  = "POSTGRES_DATABASE"
