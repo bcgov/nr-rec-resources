@@ -77,16 +77,12 @@ describe('formatRecreationResourceDetailResults', () => {
   it('prefers active map-feature type over type-view value', () => {
     const input = {
       ...baseResource,
+      recreation_resource_type_code: {
+        description: 'Recreation Site',
+        rec_resource_type_code: 'SIT',
+      },
       recreation_resource_type_view_admin: [
         { description: 'Recreation Reserve', rec_resource_type_code: 'RR' },
-      ],
-      recreation_map_feature: [
-        {
-          recreation_resource_type_code: {
-            description: 'Recreation Site',
-            rec_resource_type_code: 'SIT',
-          },
-        },
       ],
     };
 
@@ -111,6 +107,10 @@ describe('formatRecreationResourceDetailResults', () => {
       recreation_control_access_code: {
         recreation_control_access_code: 'CTRL1',
         description: 'Controlled',
+      },
+      recreation_resource_type_code: {
+        description: 'Campground',
+        rec_resource_type_code: 'CG',
       },
     };
 

@@ -932,9 +932,10 @@ describe('RecreationResourceService', () => {
       name: 'Summary Lake',
       updated_at: new Date('2026-01-01T00:00:00.000Z'),
       closest_community: 'Hope',
-      recreation_resource_type_view_admin: [
-        { description: 'Trail', rec_resource_type_code: 'TRL' },
-      ],
+      recreation_resource_type_code: {
+        description: 'Trail',
+        rec_resource_type_code: 'TRL',
+      },
       display_on_public_site: true,
       recreation_status: {
         recreation_status_code: { description: 'Open' },
@@ -1077,7 +1078,10 @@ describe('RecreationResourceService - findOne', () => {
       recreation_site_description: { description: 'desc' },
       recreation_driving_direction: { description: 'drive' },
       maintenance_standard_code: 'U',
-      recreation_resource_type_view_admin: [{ description: 'TypeDesc' }],
+      recreation_resource_type_code: {
+        description: 'TypeDesc',
+        rec_resource_type_code: 'TRL',
+      },
       recreation_access: [
         { recreation_access_code: { description: 'Road' } },
         { recreation_access_code: { description: 'Boat-in' } },
