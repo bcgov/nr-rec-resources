@@ -89,12 +89,6 @@ export interface RecreationResourceDetailDto {
    */
   name: string;
   /**
-   * Timestamp of the most recent resource update
-   * @type {Date}
-   * @memberof RecreationResourceDetailDto
-   */
-  updated_at?: Date;
-  /**
    * Physical location of the Recreation Resource
    * @type {string}
    * @memberof RecreationResourceDetailDto
@@ -130,6 +124,12 @@ export interface RecreationResourceDetailDto {
    * @memberof RecreationResourceDetailDto
    */
   recreation_user_days_code: RecreationUserDaysDto;
+  /**
+   * Timestamp of the most recent resource update
+   * @type {Date}
+   * @memberof RecreationResourceDetailDto
+   */
+  updated_at?: Date;
   /**
    * Detailed description of the Recreation Resource
    * @type {string}
@@ -245,6 +245,12 @@ export interface RecreationResourceDetailDto {
    */
   natural_resource_org_unit_name: string | null;
   /**
+   * Short code of the natural resource district org unit
+   * @type {string}
+   * @memberof RecreationResourceDetailDto
+   */
+  natural_resource_org_unit_code?: string | null;
+  /**
    * Licensee display value resolved from the latest approved spatial submission org unit code
    * @type {string}
    * @memberof RecreationResourceDetailDto
@@ -354,8 +360,6 @@ export function RecreationResourceDetailDtoFromJSONTyped(
   return {
     rec_resource_id: json['rec_resource_id'],
     name: json['name'],
-    updated_at:
-      json['updated_at'] == null ? undefined : new Date(json['updated_at']),
     closest_community: json['closest_community'],
     recreation_activity: (json['recreation_activity'] as Array<any>).map(
       RecreationActivityDtoFromJSON,
@@ -369,6 +373,8 @@ export function RecreationResourceDetailDtoFromJSONTyped(
     recreation_user_days_code: RecreationUserDaysDtoFromJSON(
       json['recreation_user_days_code'],
     ),
+    updated_at:
+      json['updated_at'] == null ? undefined : new Date(json['updated_at']),
     description: json['description'],
     driving_directions: json['driving_directions'],
     maintenance_standard: json['maintenance_standard'],
@@ -422,6 +428,10 @@ export function RecreationResourceDetailDtoFromJSONTyped(
     rec_status_code: json['rec_status_code'],
     rec_status_description: json['rec_status_description'],
     natural_resource_org_unit_name: json['natural_resource_org_unit_name'],
+    natural_resource_org_unit_code:
+      json['natural_resource_org_unit_code'] == null
+        ? undefined
+        : json['natural_resource_org_unit_code'],
     licensee: json['licensee'] == null ? undefined : json['licensee'],
     access_status_grouplabel:
       json['access_status_grouplabel'] == null
@@ -447,10 +457,6 @@ export function RecreationResourceDetailDtoToJSONTyped(
   return {
     rec_resource_id: value['rec_resource_id'],
     name: value['name'],
-    updated_at:
-      value['updated_at'] == null
-        ? undefined
-        : value['updated_at'].toISOString(),
     closest_community: value['closest_community'],
     recreation_activity: (value['recreation_activity'] as Array<any>).map(
       RecreationActivityDtoToJSON,
@@ -461,6 +467,10 @@ export function RecreationResourceDetailDtoToJSONTyped(
     recreation_user_days_code: RecreationUserDaysDtoToJSON(
       value['recreation_user_days_code'],
     ),
+    updated_at:
+      value['updated_at'] == null
+        ? undefined
+        : value['updated_at'].toISOString(),
     description: value['description'],
     driving_directions: value['driving_directions'],
     maintenance_standard: value['maintenance_standard'],
@@ -497,6 +507,7 @@ export function RecreationResourceDetailDtoToJSONTyped(
     rec_status_code: value['rec_status_code'],
     rec_status_description: value['rec_status_description'],
     natural_resource_org_unit_name: value['natural_resource_org_unit_name'],
+    natural_resource_org_unit_code: value['natural_resource_org_unit_code'],
     licensee: value['licensee'],
     access_status_grouplabel: value['access_status_grouplabel'],
   };

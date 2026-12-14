@@ -16,6 +16,7 @@ export const assetListDataset: ExportDatasetBuilder = {
       ra.asset_width::text AS "ASSET_WIDTH",
       ra.asset_area::text AS "ASSET_AREA",
       ra.actual_value::text AS "ACTUAL_VALUE",
+      rac.default_value::text AS "DEFAULT_VALUE",
       TO_CHAR(ra.installation_date, 'YYYY-MM-DD') AS "INSTALLATION_DATE",
       ra.created_by AS "CREATED_BY",
       ${sql.formatTimestamp(Prisma.sql`ra.created_at`)} AS "CREATED_AT",

@@ -29,11 +29,11 @@ locals {
   # CORS allowed origins:
   # - Dev: localhost:3001 for local development
   # - All environments: CloudFront domain (from remote state)
-  # - Prod: Custom domain aliases (from remote state)
+  # - All environments: Custom domain aliases (from remote state)
   cors_allowed_origins = compact(concat(
     var.target_env == "dev" ? ["http://localhost:3001"] : [],
     local.admin_cf_domain != "" ? ["https://${local.admin_cf_domain}"] : [],
-    var.target_env == "prod" ? [for domain in local.admin_custom_domains : "https://${domain}"] : []
+    [for domain in local.admin_custom_domains : "https://${domain}"]
   ))
 }
 

@@ -19,10 +19,13 @@ import {
 import {
   adminSearchSelect,
   recreationResourceSelect,
+  recreationResourceSummarySelect,
+  withActiveAdvisories,
 } from './recreation-resource.select';
 import {
   AdminSearchRecreationResourceGetPayload,
   RecreationResourceGetPayload,
+  RecreationResourceSummaryGetPayload,
 } from './recreation-resource.types';
 import { syncManyToManyComposite } from './utils/syncManyToManyUtils';
 import { upsert } from './utils/upsertUtils';
@@ -94,7 +97,7 @@ export class RecreationResourceRepository {
       this.prisma.recreation_resource.count({ where }),
       this.prisma.recreation_resource.findMany({
         where,
-        select: adminSearchSelect,
+        select: withActiveAdvisories(adminSearchSelect),
         orderBy: SORT_FIELD_MAP[sort],
         skip: (page - 1) * pageSize,
         take: pageSize,
@@ -145,7 +148,7 @@ export class RecreationResourceRepository {
           in: ids,
         },
       },
-      select: adminSearchSelect,
+      select: withActiveAdvisories(adminSearchSelect),
     });
 
     const dataById = new Map(
@@ -174,12 +177,22 @@ export class RecreationResourceRepository {
     return this.findResourceByIdWithUserDaysFallback(rec_resource_id);
   }
 
+  async findSummaryById(
+    rec_resource_id: string,
+  ): Promise<RecreationResourceSummaryGetPayload | null> {
+    return await this.prisma.recreation_resource.findUnique({
+      where: { rec_resource_id },
+      select: withActiveAdvisories(recreationResourceSummarySelect),
+    });
+  }
+
   private async findResourceByIdWithUserDaysFallback(
     rec_resource_id: string,
     tx?: Prisma.TransactionClient,
   ): Promise<RecreationResourceGetPayload | null> {
     const client = tx ?? this.prisma;
-    const select = recreationResourceSelect as Record<string, unknown>;
+    const fullSelect = withActiveAdvisories(recreationResourceSelect);
+    const select = fullSelect as Record<string, unknown>;
     const {
       recreation_user_days_code_rel: _recreation_user_days_code_rel,
       ...selectWithoutUserDays
@@ -198,7 +211,7 @@ export class RecreationResourceRepository {
     try {
       return await client.recreation_resource.findUnique({
         where: { rec_resource_id },
-        select: recreationResourceSelect,
+        select: fullSelect,
       });
     } catch (error) {
       if (!this.isMissingColumnError(error, 'recreation_user_days_code')) {
@@ -260,6 +273,24 @@ export class RecreationResourceRepository {
       values
         ?.map((value) => Number.parseInt(value, 10))
         .filter((value): value is number => Number.isInteger(value)) ?? []
+    );
+  }
+
+  private parseBooleanFlags(values?: string[]): boolean[] {
+    return (
+      values
+        ?.flatMap((value) => {
+          if (value === 'true') {
+            return [true];
+          }
+          if (value === 'false') {
+            return [false];
+          }
+          return [];
+        })
+        // Deduplicate so "both" doesn't inflate the IN list.
+        .filter((value, index, entries) => entries.indexOf(value) === index) ??
+      []
     );
   }
 
@@ -400,6 +431,11 @@ export class RecreationResourceRepository {
     query: AdminSearchQueryDto,
     includeArchived = false,
   ): Prisma.recreation_resourceWhereInput {
+    const websiteVisibilityFlags = this.parseBooleanFlags(
+      query.display_on_public_site,
+    );
+    const shouldFilterByWebsiteVisibility = websiteVisibilityFlags.length === 1;
+
     const and = [
       this.buildSearchTextWhere(query.q),
       query.type?.length
@@ -436,6 +472,11 @@ export class RecreationResourceRepository {
       this.buildStatusWhere(query.status),
       this.buildEstablishmentDateWhere(query),
       this.buildEstablishedWhere(query.established),
+      shouldFilterByWebsiteVisibility
+        ? {
+            display_on_public_site: websiteVisibilityFlags[0],
+          }
+        : null,
       // If an explicit rec_status filter is provided, apply it directly.
       // Otherwise, exclude archived resources unless super-admin explicitly includes them.
       query.rec_status?.length
@@ -637,7 +678,7 @@ export class RecreationResourceRepository {
           FILTER (WHERE rrtva.description IS NOT NULL) AS recreation_type,
         rss.purpose_code,
         rss.status AS amend_status_code,
-        COALESCE(COUNT(DISTINCT rmf.rmf_skey), 0)::bigint AS feature_count,
+        COALESCE(COUNT(DISTINCT rssmf.rssmf_skey), 0)::bigint AS feature_count,
         COALESCE(rss.created_at, rss.submission_date::timestamp) AS requested_at,
         COALESCE(
           ARRAY_AGG(
@@ -654,9 +695,10 @@ export class RecreationResourceRepository {
         ) AS geometry_types,
         MAX(rss.adjudication_report_document_uri) AS exhibit_a_url
       FROM rst.recreation_spatial_submission rss
+      LEFT JOIN rst.recreation_spatial_submission_map_feature rssmf
+        ON rssmf.application_guid = rss.application_guid
       LEFT JOIN rst.recreation_map_feature rmf
-        ON rmf.rec_resource_id = rss.tenure_id
-       AND rmf.retirement_date IS NULL
+        ON rmf.rmf_skey = rssmf.rmf_skey
       LEFT JOIN rst.recreation_map_feature_geom rmfg
         ON rmfg.rmf_skey = rmf.rmf_skey
       LEFT JOIN rst.recreation_resource rr

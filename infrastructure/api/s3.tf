@@ -73,9 +73,10 @@ resource "aws_s3_bucket_cors_configuration" "exhibit_a_docs" {
       contains(["dev", "test"], var.target_env) ? [
         "https://${local.frontend_url}"
       ] : [],
-      var.target_env == "prod" && var.custom_domain != "" ? [
+      var.custom_domain != "" ? [
         "https://${var.custom_domain}"
-      ] : []
+      ] : [],
+      [for domain in try(data.terraform_remote_state.frontend[0].outputs.custom_domains, []) : "https://${domain}"]
     )
     expose_headers  = ["ETag"]
     max_age_seconds = 3000
@@ -159,10 +160,11 @@ resource "aws_s3_bucket_cors_configuration" "establishment_order_docs" {
       contains(["dev", "test"], var.target_env) ? [
         "https://${local.frontend_url}"
       ] : [],
-      # Production custom domain
-      var.target_env == "prod" && var.custom_domain != "" ? [
+      # Explicit custom-domain inputs and frontend aliases from remote state
+      var.custom_domain != "" ? [
         "https://${var.custom_domain}"
-      ] : []
+      ] : [],
+      [for domain in try(data.terraform_remote_state.frontend[0].outputs.custom_domains, []) : "https://${domain}"]
     )
     expose_headers  = ["ETag"]
     max_age_seconds = 3000

@@ -5,7 +5,7 @@ import './VisibleOnPublicSite.scss';
 import { HelpIcon } from '@/components';
 import { DISPLAY_ON_PUBLIC_SITE_TEXT } from '@/utils/helperText';
 import { ToggleGroup } from './ToggleGroup';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 type VisibleOnPublicSiteProps = {
   isEditMode?: boolean;
@@ -19,6 +19,11 @@ export const VisibleOnPublicSite = ({
   onChange,
 }: VisibleOnPublicSiteProps) => {
   const [toggleState, setToggleState] = useState(value);
+
+  useEffect(() => {
+    setToggleState(value);
+  }, [value]);
+
   const handleToggle = () => {
     setToggleState((toggleState) => !toggleState);
     onChange?.(!toggleState);

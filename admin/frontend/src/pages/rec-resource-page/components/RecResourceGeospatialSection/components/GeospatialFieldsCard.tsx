@@ -4,13 +4,10 @@ import { EditableGuard } from '@/components/auth';
 import { CopyButton } from '@shared/components/copy-button';
 import { ROUTE_PATHS } from '@/constants/routes';
 import { useAuthorizations } from '@/hooks/useAuthorizations';
-import {
-  GEOMETRY_NUMBER_FORMAT,
-  SITE_TYPE_CODES,
-  TRAIL_TYPE_CODES,
-} from '@/constants/geospatial';
+import { GEOMETRY_NUMBER_FORMAT } from '@/constants/geospatial';
 import type { RecreationResourceGeospatialDto } from '@/services/recreation-resource-admin';
 import { FieldItem } from '../../shared/FieldItem';
+import { summarizeSpatialFeatureGeometry } from '../utils/geometry';
 
 type Props = Readonly<{
   recResourceId: string;
@@ -24,7 +21,7 @@ const formatNumber = (value?: number | null) =>
 
 export function GeospatialFieldsCard({
   recResourceId,
-  resourceTypeCode,
+  resourceTypeCode: _resourceTypeCode,
   isArchived,
   geospatialData,
 }: Props) {
@@ -40,20 +37,9 @@ export function GeospatialFieldsCard({
     right_of_way_m,
   } = geospatialData || {};
 
-  const isTrail = TRAIL_TYPE_CODES.includes(resourceTypeCode ?? '');
-  const isSite = SITE_TYPE_CODES.includes(resourceTypeCode ?? '');
-  const firstGeometryText = geospatialData?.spatial_feature_geometry?.[0];
-  const firstGeometryType = (() => {
-    if (!firstGeometryText) return null;
-    try {
-      return (JSON.parse(firstGeometryText) as { type?: string })?.type ?? null;
-    } catch {
-      return null;
-    }
-  })();
-  const showRightOfWay =
-    firstGeometryType === 'LineString' ||
-    firstGeometryType === 'MultiLineString';
+  const { hasLinearGeometry, hasPolygonGeometry } =
+    summarizeSpatialFeatureGeometry(geospatialData?.spatial_feature_geometry);
+  const showArea = hasLinearGeometry || hasPolygonGeometry;
 
   const items = [
     { key: 'utm-zone', label: 'UTM zone', value: utm_zone?.toString() },
@@ -77,7 +63,7 @@ export function GeospatialFieldsCard({
       label: 'Longitude',
       value: longitude ? <CopyButton text={String(longitude)} /> : undefined,
     },
-    ...(isSite
+    ...(showArea
       ? [
           {
             key: 'total-area',
@@ -86,7 +72,7 @@ export function GeospatialFieldsCard({
           },
         ]
       : []),
-    ...(isTrail
+    ...(hasLinearGeometry
       ? [
           {
             key: 'total-length',
@@ -95,7 +81,7 @@ export function GeospatialFieldsCard({
           },
         ]
       : []),
-    ...(showRightOfWay
+    ...(hasLinearGeometry
       ? [
           {
             key: 'right-of-way',

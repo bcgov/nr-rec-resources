@@ -55,14 +55,16 @@ reset_project:
 	cd admin/backend && npx prisma generate --sql
 	@echo "Project reset completed."
 
-.PHONY: load_test
-load_test: ## run public backend performance tests with k6
-load_test: SERVER_HOST=http://localhost:8000
-load_test: SERVER_API_ROUTE=/api
-load_test: SERVER_ROUTE=$(SERVER_HOST)$(SERVER_API_ROUTE)
-load_test: SAVE_RESULTS=false
-load_test: OUT_OPTION=$(if $(filter true,$(SAVE_RESULTS)),--out csv=k6_results/public_load_test_results.csv)
-load_test:
+.PHONY: load_test load_test_public
+load_test: load_test_public ## run public backend performance tests with k6 (alias)
+
+load_test_public: ## run public backend performance tests with k6
+load_test_public: SERVER_HOST=http://localhost:8000
+load_test_public: SERVER_API_ROUTE=/api
+load_test_public: SERVER_ROUTE=$(SERVER_HOST)$(SERVER_API_ROUTE)
+load_test_public: SAVE_RESULTS=false
+load_test_public: OUT_OPTION=$(if $(filter true,$(SAVE_RESULTS)),--out csv=k6_results/public_load_test_results.csv)
+load_test_public:
 	@mkdir -p k6_results
 	@echo "Running PUBLIC backend performance tests with k6"
 	@k6 -e SERVER_HOST=$(SERVER_ROUTE) run tests/load/public/main.js $(OUT_OPTION)
@@ -77,6 +79,14 @@ load_test_admin:
 	@echo "Running ADMIN backend performance tests with k6"
 	@echo "NOTE: Ensure auth guards are disabled on target environment"
 	@k6 -e SERVER_HOST=$(SERVER_HOST) run tests/load/admin/main.js $(OUT_OPTION)
+
+.PHONY: load_test_all
+load_test_all: ## run public and admin backend performance tests with k6
+load_test_all: SERVER_HOST=http://localhost:8000
+load_test_all: ADMIN_SERVER_HOST=http://localhost:8001
+load_test_all: SAVE_RESULTS=false
+	@$(MAKE) load_test_public SERVER_HOST=$(SERVER_HOST) SAVE_RESULTS=$(SAVE_RESULTS)
+	@$(MAKE) load_test_admin SERVER_HOST=$(ADMIN_SERVER_HOST) SAVE_RESULTS=$(SAVE_RESULTS)
 
 # LocalStack S3 Development
 

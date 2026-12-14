@@ -9,7 +9,6 @@ type SerializedListFilterFields =
   | 'type'
   | 'district'
   | 'activities'
-  | 'status'
   | 'access'
   | 'closestCommunity'
   | 'publicAccessStatus'
@@ -64,12 +63,12 @@ export const serializeAdminSearchRouteState = (
     search.activities = serializeListFilter(state.activities);
   }
 
-  if (state.status.length > 0) {
-    search.status = serializeListFilter(state.status);
-  }
-
   if (state.closestCommunity.length > 0) {
     search.closestCommunity = serializeListFilter(state.closestCommunity);
+  }
+
+  if (state.visibleOnWebsite) {
+    search.visibleOnWebsite = state.visibleOnWebsite;
   }
 
   if (state.establishment_date_from) {
@@ -162,15 +161,15 @@ export const setAdminSearchAccessFilter = (
   access: string[],
 ): AdminSearchRouteState => setFilterState(state, { access });
 
-export const setAdminSearchStatusFilter = (
-  state: AdminSearchRouteState,
-  status: string[],
-): AdminSearchRouteState => setFilterState(state, { status });
-
 export const setAdminSearchClosestCommunityFilter = (
   state: AdminSearchRouteState,
   closestCommunity: string[],
 ): AdminSearchRouteState => setFilterState(state, { closestCommunity });
+
+export const setAdminSearchVisibleOnWebsiteFilter = (
+  state: AdminSearchRouteState,
+  visibleOnWebsite: AdminSearchRouteState['visibleOnWebsite'],
+): AdminSearchRouteState => setFilterState(state, { visibleOnWebsite });
 
 export const setAdminSearchEstablishmentDateFromFilter = (
   state: AdminSearchRouteState,

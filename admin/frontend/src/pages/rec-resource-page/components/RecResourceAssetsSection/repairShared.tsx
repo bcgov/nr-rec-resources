@@ -58,6 +58,17 @@ export const EMPTY_REPAIR_FORM: RepairFormState = {
   endStation: '',
 };
 
+export function isRepairFormEmpty(form: RepairFormState): boolean {
+  return Object.values(form).every((value) => value.trim() === '');
+}
+
+export function hasRepairFormStationErrors(form: RepairFormState): boolean {
+  return (
+    !isValidStationValue(form.startStation) ||
+    !isValidStationValue(form.endStation)
+  );
+}
+
 // ---------------------------------------------------------------------------
 // Shared pure helpers
 // ---------------------------------------------------------------------------
@@ -131,6 +142,8 @@ interface RepairAddFormProps {
   form: RepairFormState;
   isCreating: boolean;
   isTrailAsset?: boolean;
+  /** Show validation errors without waiting for a Save repair click */
+  forceShowErrors?: boolean;
   onFormChange: (updates: Partial<RepairFormState>) => void;
   onCancel: () => void;
   onSave: () => void;
@@ -142,13 +155,17 @@ export function RepairAddForm({
   form,
   isCreating,
   isTrailAsset = false,
+  forceShowErrors = false,
   onFormChange,
   onCancel,
   onSave,
 }: RepairAddFormProps) {
   // Like the bulk repair modal, coordinate errors stay hidden until the first
   // Save attempt; after that they track edits live so a fix clears them.
-  const [hasAttemptedSave, setHasAttemptedSave] = useState(false);
+  const [hasClickedSave, setHasClickedSave] = useState(false);
+  const hasAttemptedSave = hasClickedSave || forceShowErrors;
+  const isMissingRepairType =
+    forceShowErrors && !form.repairCode && !isRepairFormEmpty(form);
 
   const hasStationErrors =
     isTrailAsset &&
@@ -157,7 +174,7 @@ export function RepairAddForm({
     );
 
   function handleSaveClick() {
-    setHasAttemptedSave(true);
+    setHasClickedSave(true);
 
     if (hasStationErrors) {
       return;
@@ -173,6 +190,7 @@ export function RepairAddForm({
           <Form.Label>Repair type</Form.Label>
           <Form.Select
             value={form.repairCode}
+            isInvalid={isMissingRepairType}
             onChange={(e) => onFormChange({ repairCode: e.target.value })}
           >
             <option value="">Select type…</option>
@@ -185,6 +203,11 @@ export function RepairAddForm({
               </option>
             ))}
           </Form.Select>
+          {isMissingRepairType && (
+            <Form.Control.Feedback type="invalid" className="d-block">
+              Select a repair type
+            </Form.Control.Feedback>
+          )}
         </Form.Group>
 
         <Form.Group controlId={`repair-est-cost-${idSuffix}`}>

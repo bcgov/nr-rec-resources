@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ReactQueryDevtools } from '@tanstack/react-query-devtools';
 import { RouterProvider, createRouter } from '@tanstack/react-router';
 import { routeTree } from './routeTree.gen';
+import { trackRouteChanges } from '@/services/analytics/matomo';
 import { useGlobalQueryErrorHandler } from './services/hooks/useGlobalQueryErrorHandler';
 import {
   parseRouterSearch,
@@ -28,6 +29,8 @@ const router = createRouter({
     queryClient,
   },
 });
+
+trackRouteChanges(router);
 
 declare module '@tanstack/react-router' {
   interface Register {

@@ -25,3 +25,7 @@ declare module 'libheif-js/wasm-bundle' {
   const libheif: LibHeif;
   export default libheif;
 }
+
+interface Window {
+  _paq?: Array<string | any[]>;
+}

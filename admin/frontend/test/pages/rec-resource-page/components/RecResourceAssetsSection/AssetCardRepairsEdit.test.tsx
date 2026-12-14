@@ -576,6 +576,119 @@ describe('AssetCardRepairsEdit', () => {
     expect(screen.queryByLabelText('Repair type')).not.toBeInTheDocument();
   });
 
+  describe('unsaved add-repair form', () => {
+    async function openAddForm(user: ReturnType<typeof userEvent.setup>) {
+      await user.click(screen.getByRole('button', { name: 'Show repairs' }));
+      await user.click(screen.getByRole('button', { name: /Add repair/ }));
+    }
+
+    it('reports each form edit to the parent', async () => {
+      const user = userEvent.setup();
+      const onNewRepairChange = vi.fn();
+      render(
+        <AssetCardRepairsEdit
+          {...defaultProps}
+          onNewRepairChange={onNewRepairChange}
+        />,
+      );
+
+      await openAddForm(user);
+      await user.selectOptions(screen.getByLabelText('Repair type'), 'R2');
+
+      expect(onNewRepairChange).toHaveBeenLastCalledWith(
+        10,
+        expect.objectContaining({ repairCode: 'R2' }),
+      );
+    });
+
+    it('keeps earlier fields when a later field changes', async () => {
+      const user = userEvent.setup();
+      const onNewRepairChange = vi.fn();
+      render(
+        <AssetCardRepairsEdit
+          {...defaultProps}
+          onNewRepairChange={onNewRepairChange}
+        />,
+      );
+
+      await openAddForm(user);
+      await user.selectOptions(screen.getByLabelText('Repair type'), 'R1');
+      await user.type(screen.getByLabelText('Estimated cost'), '7');
+
+      expect(onNewRepairChange).toHaveBeenLastCalledWith(
+        10,
+        expect.objectContaining({ repairCode: 'R1', estimatedCost: '7' }),
+      );
+    });
+
+    it('clears the parent draft on Cancel', async () => {
+      const user = userEvent.setup();
+      const onNewRepairChange = vi.fn();
+      render(
+        <AssetCardRepairsEdit
+          {...defaultProps}
+          onNewRepairChange={onNewRepairChange}
+        />,
+      );
+
+      await openAddForm(user);
+      await user.selectOptions(screen.getByLabelText('Repair type'), 'R1');
+      await user.click(screen.getByRole('button', { name: 'Cancel' }));
+
+      expect(onNewRepairChange).toHaveBeenLastCalledWith(10, null);
+    });
+
+    it('clears the parent draft after Save repair succeeds', async () => {
+      const user = userEvent.setup();
+      const onNewRepairChange = vi.fn();
+      vi.mocked(
+        useCreateAssetRepairModule.useCreateAssetRepair,
+      ).mockReturnValue({
+        mutate: (_vars: any, opts: any) => opts?.onSuccess?.(),
+        isPending: false,
+      } as any);
+      render(
+        <AssetCardRepairsEdit
+          {...defaultProps}
+          onNewRepairChange={onNewRepairChange}
+        />,
+      );
+
+      await openAddForm(user);
+      await user.selectOptions(screen.getByLabelText('Repair type'), 'R1');
+      await user.click(screen.getByRole('button', { name: /Save repair/ }));
+
+      expect(onNewRepairChange).toHaveBeenLastCalledWith(10, null);
+    });
+
+    it('shows add form errors after a parent Save attempt', async () => {
+      const user = userEvent.setup();
+      const { rerender } = render(
+        <AssetCardRepairsEdit {...defaultProps} saveAttemptCount={0} />,
+      );
+
+      await openAddForm(user);
+      await user.type(screen.getByLabelText('Estimated cost'), '7');
+      expect(
+        screen.queryByText('Select a repair type'),
+      ).not.toBeInTheDocument();
+
+      rerender(<AssetCardRepairsEdit {...defaultProps} saveAttemptCount={1} />);
+      expect(screen.getByText('Select a repair type')).toBeInTheDocument();
+    });
+
+    it('works without an onNewRepairChange callback', async () => {
+      const user = userEvent.setup();
+      render(<AssetCardRepairsEdit {...defaultProps} />);
+
+      await openAddForm(user);
+      await user.selectOptions(screen.getByLabelText('Repair type'), 'R1');
+      await user.click(screen.getByRole('button', { name: 'Cancel' }));
+
+      expect(screen.queryByLabelText('Repair type')).not.toBeInTheDocument();
+    });
+  });
+
   it('deletes a repair after confirmation', async () => {
     const user = userEvent.setup();
     render(

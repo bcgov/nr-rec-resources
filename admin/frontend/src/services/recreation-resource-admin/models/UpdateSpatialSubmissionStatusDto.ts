@@ -64,6 +64,7 @@ export const UpdateSpatialSubmissionStatusDtoStatusEnum = {
   Clr: 'CLR',
   App: 'APP',
   Rej: 'REJ',
+  Fai: 'FAI',
 } as const;
 export type UpdateSpatialSubmissionStatusDtoStatusEnum =
   (typeof UpdateSpatialSubmissionStatusDtoStatusEnum)[keyof typeof UpdateSpatialSubmissionStatusDtoStatusEnum];
