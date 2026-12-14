@@ -122,8 +122,12 @@ export class GeospatialController {
       body,
     );
 
-    const geospatialData =
-      await this.geospatialService.findGeospatialDataById(rec_resource_id);
+    const geospatialData = await this.geospatialService.findGeospatialDataById(
+      rec_resource_id,
+      {
+        includePendingMapFeatures: true,
+      },
+    );
 
     if (!geospatialData) {
       throw new HttpException(

@@ -19,7 +19,6 @@ vi.mock('@tanstack/react-query', () => ({
 
 describe('useCreateRecreationResourceMapFeatures', () => {
   const mockCreateRecreationResourceMapFeatures = vi.fn();
-  const mockSetQueryData = vi.fn();
   const mockInvalidateQueries = vi.fn();
   const useRecreationResourceAdminApiClientMock =
     useRecreationResourceAdminApiClient as Mock;
@@ -33,7 +32,6 @@ describe('useCreateRecreationResourceMapFeatures', () => {
         mockCreateRecreationResourceMapFeatures,
     });
     useQueryClientMock.mockReturnValue({
-      setQueryData: mockSetQueryData,
       invalidateQueries: mockInvalidateQueries,
     });
     useMutationMock.mockImplementation((options: any) => ({
@@ -114,10 +112,12 @@ describe('useCreateRecreationResourceMapFeatures', () => {
 
     mutationOptions.onSuccess(createdDto, request);
 
-    expect(mockSetQueryData).toHaveBeenCalledWith(
-      RECREATION_RESOURCE_QUERY_KEYS.geospatial('REC0001'),
-      expect.any(Function),
-    );
+    expect(mockInvalidateQueries).toHaveBeenCalledWith({
+      queryKey: RECREATION_RESOURCE_QUERY_KEYS.geospatial('REC0001'),
+    });
+    expect(mockInvalidateQueries).toHaveBeenCalledWith({
+      queryKey: RECREATION_RESOURCE_QUERY_KEYS.spatialSubmissions('REC0001'),
+    });
     expect(mockInvalidateQueries).toHaveBeenCalledWith({
       queryKey: RECREATION_RESOURCE_QUERY_KEYS.detail('REC0001'),
     });

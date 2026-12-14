@@ -17,6 +17,10 @@ import { useState } from 'react';
 import { RecResourceArchiveModal } from './RecResourceArchiveModal';
 import { useAuthorizations } from '@/hooks/useAuthorizations';
 
+// "Name (CODE)", or just the name if there's no code
+const withCode = (name?: string | null, code?: string | null) =>
+  name && code?.trim() ? `${name} (${code.trim()})` : name;
+
 type RecResourceOverviewSectionProps = {
   recResource: RecreationResourceDetailUIModel;
 };
@@ -39,12 +43,18 @@ export const RecResourceOverviewSection = (
     {
       key: 'recreation-district',
       label: 'Recreation district',
-      value: recResource.recreation_district_description,
+      value: withCode(
+        recResource.recreation_district_description,
+        recResource.recreation_district?.district_code,
+      ),
     },
     {
       key: 'natural_resource_org',
       label: 'Natural resource district',
-      value: recResource.natural_resource_org_unit_name,
+      value: withCode(
+        recResource.natural_resource_org_unit_name,
+        recResource.natural_resource_org_unit_code,
+      ),
     },
 
     {

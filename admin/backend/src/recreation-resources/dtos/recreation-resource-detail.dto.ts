@@ -492,6 +492,15 @@ export class RecreationResourceDetailDto extends BaseRecreationResourceDto {
   natural_resource_org_unit_name?: string | null;
 
   @ApiProperty({
+    description: 'Short code of the natural resource district org unit',
+    example: 'DSE',
+    type: String,
+    nullable: true,
+    required: false,
+  })
+  natural_resource_org_unit_code?: string | null;
+
+  @ApiProperty({
     description:
       'Licensee display value resolved from the latest approved spatial submission org unit code',
     example: '000105202 00 District Manager South Island (DSI)',

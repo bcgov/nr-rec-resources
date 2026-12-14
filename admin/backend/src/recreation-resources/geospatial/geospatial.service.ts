@@ -296,7 +296,8 @@ const extractSourceMetrics = (
     areaHa,
     perimeterKm,
     rightOfWayM,
-    lengthKm: rawLength,
+    // Non-linear features should not inherit FEATURE_LE as map-feature length.
+    lengthKm: null,
   };
 };
 
@@ -578,14 +579,21 @@ export class GeospatialService {
 
   async findGeospatialDataById(
     rec_resource_id: string,
+    options?: { includePendingMapFeatures?: boolean },
   ): Promise<RecreationResourceGeospatialDto | null> {
+    const includePendingMapFeatures =
+      options?.includePendingMapFeatures === true;
+
     this.logger.log(
       `Fetching geospatial data for rec_resource_id: ${rec_resource_id}`,
     );
 
     const result: getRecreationResourceGeospatialData.Result[] =
       await this.prisma.$queryRawTyped(
-        getRecreationResourceGeospatialData(rec_resource_id),
+        getRecreationResourceGeospatialData(
+          rec_resource_id,
+          includePendingMapFeatures,
+        ),
       );
 
     if (!result || result.length === 0) {
@@ -599,7 +607,10 @@ export class GeospatialService {
         WHERE rec_resource_id = ${rec_resource_id}
           AND retirement_date IS NULL
           AND rmf.current_ind = 'Y'
-          AND rmf.amend_status_code = 'APP'
+          AND (
+            rmf.amend_status_code = 'APP'
+            OR (${includePendingMapFeatures}::boolean = true AND rmf.amend_status_code = 'PND')
+          )
       `)) ?? [];
 
     const data = result[0];
@@ -690,10 +701,9 @@ export class GeospatialService {
       );
     }
 
-    const hasRightOfWay = Object.prototype.hasOwnProperty.call(
-      updateDto,
-      'right_of_way_m',
-    );
+    const hasRightOfWay =
+      typeof updateDto.right_of_way_m === 'number' &&
+      Number.isFinite(updateDto.right_of_way_m);
 
     if (hasRightOfWay) {
       await this.prisma.$executeRaw(Prisma.sql`
@@ -818,16 +828,30 @@ export class GeospatialService {
     return Prisma.sql`
       CASE
         WHEN normalized.geometry_type_code = 'P'
-          THEN COALESCE(
-            normalized.source_area_ha,
-            ROUND((public.ST_Area(normalized.geom_3005) / 10000)::numeric, 4)
-          )
+          THEN ROUND((public.ST_Area(normalized.geom_3005) / 10000)::numeric, 4)
         WHEN normalized.geometry_type_code = 'L'
-          THEN CASE
-                 WHEN normalized.source_right_of_way_m IS NOT NULL AND normalized.length_km IS NOT NULL
-                   THEN ROUND((normalized.length_km * normalized.source_right_of_way_m / 10)::numeric, 4)
-                 ELSE NULL
-               END
+          THEN COALESCE(
+                 normalized.source_area_ha,
+                 CASE
+                   WHEN COALESCE(
+                          normalized.length_km,
+                          ROUND((public.ST_Length(normalized.geom_3005) / 1000)::numeric, 4)
+                        ) IS NOT NULL
+                     AND normalized.source_right_of_way_m IS NOT NULL
+                     THEN ROUND(
+                       (
+                         COALESCE(
+                           normalized.length_km,
+                           ROUND((public.ST_Length(normalized.geom_3005) / 1000)::numeric, 4)
+                         )
+                         * normalized.source_right_of_way_m
+                         / 10
+                       )::numeric,
+                       4
+                     )
+                   ELSE NULL
+                 END
+               )
         ELSE NULL
       END,
       COALESCE(
@@ -840,10 +864,7 @@ export class GeospatialService {
       ),
       CASE
         WHEN normalized.geometry_type_code = 'P'
-          THEN COALESCE(
-            normalized.source_perimeter_km,
-            ROUND((public.ST_Perimeter(normalized.geom_3005) / 1000)::numeric, 4)
-          )
+          THEN ROUND((public.ST_Perimeter(normalized.geom_3005) / 1000)::numeric, 4)
         ELSE NULL
       END
     `;

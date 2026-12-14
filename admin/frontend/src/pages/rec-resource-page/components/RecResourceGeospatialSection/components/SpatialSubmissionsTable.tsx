@@ -198,6 +198,7 @@ export function SpatialSubmissionsTable({
                           date: '',
                           type: 'document',
                         },
+                        recResourceId: row.rec_resource_id,
                       })
                     }
                   >

@@ -321,6 +321,8 @@ export const ExhibitASection = ({
                                 : '',
                               type: 'document',
                             },
+                            recResourceId,
+                            docType: 'exhibit-a',
                           })
                         }
                       >

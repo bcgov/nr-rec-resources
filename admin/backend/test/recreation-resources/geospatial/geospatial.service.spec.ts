@@ -206,6 +206,52 @@ describe('GeospatialService', () => {
         longitude: -123.1207,
         section_ids: ['Sec-1', 'Sec-2'],
       });
+
+      const typedQueryArg = prismaMock.$queryRawTyped.mock.calls[0]?.[0] as {
+        values?: unknown[];
+      };
+      expect(typedQueryArg.values?.[1]).toBe(false);
+
+      const sectionQueryArg = prismaMock.$queryRaw.mock.calls[0]?.[0] as {
+        values?: unknown[];
+      };
+      expect(sectionQueryArg.values?.[1]).toBe(false);
+    });
+
+    it('can include pending map features for create-flow geospatial reloads', async () => {
+      prismaMock.$queryRawTyped.mockResolvedValueOnce([
+        {
+          spatial_feature_geometry: ['geom-pending'],
+          total_length_km: '1.0',
+          total_area_hectares: '2.0',
+          right_of_way_m: '3.0',
+          site_point_geometry: null,
+          utm_zone: null,
+          utm_easting: null,
+          utm_northing: null,
+          latitude: null,
+          longitude: null,
+        },
+      ]);
+
+      prismaMock.$queryRaw.mockResolvedValueOnce([{ section_id: 'PEND-1' }]);
+
+      const result = await service.findGeospatialDataById('REC123', {
+        includePendingMapFeatures: true,
+      });
+
+      expect(result?.spatial_feature_geometry).toEqual(['geom-pending']);
+      expect(result?.section_ids).toEqual(['PEND-1']);
+
+      const typedQueryArg = prismaMock.$queryRawTyped.mock.calls[0]?.[0] as {
+        values?: unknown[];
+      };
+      expect(typedQueryArg.values?.[1]).toBe(true);
+
+      const sectionQueryArg = prismaMock.$queryRaw.mock.calls[0]?.[0] as {
+        values?: unknown[];
+      };
+      expect(sectionQueryArg.values?.[1]).toBe(true);
     });
 
     it('collapses backend-generated split section IDs for frontend amend matching', async () => {
@@ -1263,6 +1309,51 @@ describe('GeospatialService', () => {
 
       expect(normalized[0]?.sourceMetrics?.lengthKm).toBe(2);
       expect(normalized[0]?.sourceMetrics?.rightOfWayM).toBe(20);
+      expect(normalized[0]?.sourceMetrics?.areaHa).toBe(4);
+    });
+
+    it('does not map polygon FEATURE_LE into stored line length metrics', () => {
+      const normalized = (service as any).flattenFeatures([
+        {
+          section_id: 'Poly-1',
+          geometry: {
+            type: 'Polygon',
+            coordinates: [
+              [
+                [0, 0],
+                [1, 0],
+                [1, 1],
+                [0, 1],
+                [0, 0],
+              ],
+            ],
+          },
+          properties: {
+            FEATURE_AR: 10000,
+            FEATURE_PE: 4,
+            FEATURE_LE: 999,
+          },
+        },
+      ]);
+
+      expect(normalized[0]?.sourceMetrics?.areaHa).toBe(10000);
+      expect(normalized[0]?.sourceMetrics?.perimeterKm).toBe(4);
+      expect(normalized[0]?.sourceMetrics?.lengthKm).toBeNull();
+    });
+
+    it('builds feature metric SQL using spatial right-of-way only for line area derivation', () => {
+      const metricSql = (service as any).buildFeatureMetricColumnsSql();
+      const sqlText = Array.isArray((metricSql as any)?.strings)
+        ? (metricSql as any).strings.join(' ')
+        : String(metricSql);
+
+      expect(sqlText).toContain('normalized.source_area_ha');
+      expect(sqlText).toContain('normalized.source_right_of_way_m IS NOT NULL');
+      expect(sqlText).not.toContain('normalized.resource_right_of_way_m');
+      expect(sqlText).not.toContain('0::numeric');
+      expect(sqlText).toContain(
+        'public.ST_Length(normalized.geom_3005) / 1000',
+      );
     });
 
     it('keeps FEATURE__1 when it does not mirror the line length value', () => {
@@ -1692,6 +1783,21 @@ describe('GeospatialService', () => {
       ).resolves.toBeUndefined();
 
       expect(prismaMock.$executeRaw).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not clear right_of_way when amendment payload includes null', async () => {
+      vi.spyOn(
+        service as any,
+        'updateMapFeaturesFromValidatedFile',
+      ).mockResolvedValue(undefined);
+
+      await expect(
+        service.updateGeospatialData('REC123', {
+          right_of_way_m: null,
+        } as any),
+      ).resolves.toBeUndefined();
+
+      expect(prismaMock.$executeRaw).not.toHaveBeenCalled();
     });
   });
 
