@@ -141,7 +141,6 @@ export const RecreationResourceMap = ({
           <Col xs={12} md="auto">
             <Link
               onClick={handleViewInMainMapClick}
-              aria-label={`Full map for ${recResourceName}`}
               to={mainMapUrl.pathname}
               search={mainMapUrl.search}
               data-testid="view-main-map-button"

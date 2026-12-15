@@ -18,7 +18,7 @@ const LearnMore: FC = () => (
     rel="noopener noreferrer"
     target="_blank"
   >
-    Partnering and volunteering&nbsp;
+    Get involved&nbsp;
     <span className="visually-hidden">(opens in a new tab)</span>
     <FontAwesomeIcon icon={faExternalLink} />
   </Button>

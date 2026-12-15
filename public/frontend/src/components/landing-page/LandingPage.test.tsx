@@ -29,12 +29,12 @@ describe('LandingPage', () => {
     render(<LandingPage />);
 
     expect(screen.getByTestId('mock-search-banner')).toBeInTheDocument();
-    const partnerLinks = screen.getAllByText('Partnering and volunteering', {
+    const partnerLinks = screen.getAllByText('Get involved', {
       selector: 'a',
     });
     for (const link of partnerLinks) {
       expect(link).toHaveAccessibleName(
-        /Partnering and volunteering\s+\(opens in a new tab\)/,
+        /Get involved\s+\(opens in a new tab\)/,
       );
     }
     const contentSections = screen.getAllByTestId('mock-content-section');
