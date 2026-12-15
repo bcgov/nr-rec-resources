@@ -58,9 +58,7 @@ describe('RecreationResourceMap', () => {
       <RecreationResourceMap recResource={mockRecResource} />,
     );
 
-    expect(
-      screen.getByRole('link', { name: 'Full map for Test Recreation Site' }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Full map' })).toBeInTheDocument();
   });
 
   it('applies custom className when provided', async () => {
