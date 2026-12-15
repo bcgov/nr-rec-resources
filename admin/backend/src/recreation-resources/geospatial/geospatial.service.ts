@@ -715,7 +715,6 @@ export class GeospatialService {
     rmfSkey: number,
     rec_resource_id: string,
     sectionId: string,
-    recreation_type_code: string | null,
     submitted_by: string | null,
     geometryTypeCode: 'P' | 'L',
     geometryEntry: Record<string, unknown>,
@@ -752,7 +751,6 @@ export class GeospatialService {
         section_id,
         amendment_id,
         current_ind,
-        recreation_resource_type,
         recreation_map_feature_guid,
         retirement_date,
         created_by,
@@ -765,7 +763,6 @@ export class GeospatialService {
         ${geometryTypeCode === 'P' ? null : sectionId},
         ${amendmentId},
         ${options?.currentInd ?? 'N'},
-        ${recreation_type_code || null},
         ${mapFeatureGuid},
         ${options?.retirementDate ?? null},
         ${submitted_by || null},
@@ -1721,6 +1718,13 @@ export class GeospatialService {
 
     await this.prisma.$transaction(
       async (tx) => {
+        await tx.recreation_resource.update({
+          where: { rec_resource_id },
+          data: {
+            recreation_resource_type: payload.recreation_type_code || null,
+          },
+        });
+
         await tx.$executeRawUnsafe(
           "SELECT pg_advisory_xact_lock(hashtext('rst.recreation_map_feature'))",
         );
@@ -1791,7 +1795,6 @@ export class GeospatialService {
             nextSkey(),
             rec_resource_id,
             entry.sectionId,
-            payload.recreation_type_code || null,
             payload.submitted_by || null,
             entry.geometryTypeCode,
             entry.geometry,
@@ -1829,7 +1832,6 @@ export class GeospatialService {
               nextSkey(),
               rec_resource_id,
               entry.sectionId,
-              payload.recreation_type_code || null,
               payload.submitted_by || null,
               entry.geometryTypeCode,
               entry.geometry,
@@ -1868,7 +1870,6 @@ export class GeospatialService {
               nextSkey(),
               rec_resource_id,
               entry.sectionId,
-              payload.recreation_type_code || null,
               payload.submitted_by || null,
               entry.geometryTypeCode,
               entry.geometry,
@@ -2028,6 +2029,7 @@ export class GeospatialService {
           const resourcePatch: {
             district_code?: string;
             name?: string;
+            recreation_resource_type?: string;
           } = {};
 
           if (
@@ -2039,6 +2041,11 @@ export class GeospatialService {
 
           if (payload.rec_resource_name?.trim()) {
             resourcePatch.name = payload.rec_resource_name.trim();
+          }
+
+          if (payload.recreation_type_code) {
+            resourcePatch.recreation_resource_type =
+              payload.recreation_type_code.trim();
           }
 
           if (Object.keys(resourcePatch).length) {
@@ -2126,7 +2133,6 @@ export class GeospatialService {
             rmfSkey,
             rec_resource_id,
             entry.sectionId,
-            payload.recreation_type_code || null,
             payload.submitted_by || null,
             entry.geometryTypeCode,
             entry.geometry,

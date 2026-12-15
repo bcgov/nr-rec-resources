@@ -13,6 +13,9 @@ describe('GeospatialService', () => {
   const buildTx = () => ({
     $executeRawUnsafe: vi.fn().mockResolvedValue(1),
     $queryRaw: vi.fn().mockResolvedValue([{ rmf_skey: 10 }]),
+    recreation_resource: {
+      update: vi.fn().mockResolvedValue({ rec_resource_id: 'REC0001' }),
+    },
     recreation_spatial_submission: {
       findFirst: vi
         .fn()

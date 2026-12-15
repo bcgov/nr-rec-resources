@@ -81,6 +81,12 @@ const _baseRecreationResourceSelect = {
       reservation_email: true,
     },
   },
+  recreation_resource_type_code: {
+    select: {
+      rec_resource_type_code: true,
+      description: true,
+    },
+  },
   _count: {
     select: {
       recreation_defined_campsite: true,
@@ -123,14 +129,6 @@ const _recreationResourceSummarySelect = {
       { updated_at: 'desc' },
       { rmf_skey: 'desc' },
     ],
-    select: {
-      recreation_resource_type_code: {
-        select: {
-          rec_resource_type_code: true,
-          description: true,
-        },
-      },
-    },
   },
   recreation_resource_status_code_rel: {
     select: {
@@ -146,6 +144,12 @@ const _recreationResourceSummarySelect = {
   recreation_district_code: {
     select: {
       district_code: true,
+      description: true,
+    },
+  },
+  recreation_resource_type_code: {
+    select: {
+      rec_resource_type_code: true,
       description: true,
     },
   },
@@ -191,14 +195,6 @@ const _recreationResourceSelect = {
       { updated_at: 'desc' },
       { rmf_skey: 'desc' },
     ],
-    select: {
-      recreation_resource_type_code: {
-        select: {
-          rec_resource_type_code: true,
-          description: true,
-        },
-      },
-    },
   },
   maintenance_standard_code: true,
   right_of_way: true,
