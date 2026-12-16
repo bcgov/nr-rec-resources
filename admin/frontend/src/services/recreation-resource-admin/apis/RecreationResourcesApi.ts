@@ -330,6 +330,10 @@ export interface GetRecreationResourceSuggestionsRequest {
   searchTerm: string;
 }
 
+export interface GetRecreationResourceSummaryByIdRequest {
+  recResourceId: string;
+}
+
 export interface GetTrailsByRecResourceIdRequest {
   recResourceId: string;
 }
@@ -364,6 +368,7 @@ export interface SearchRecreationResourcesRequest {
   establishmentDateFrom?: string;
   establishmentDateTo?: string;
   established?: SearchRecreationResourcesEstablishedEnum;
+  displayOnPublicSite?: Array<string>;
   publicAccessStatus?: Array<string>;
   recStatus?: Array<string>;
 }
@@ -3258,6 +3263,68 @@ export class RecreationResourcesApi extends runtime.BaseAPI {
   }
 
   /**
+   * Find recreation resource summary by ID
+   */
+  async getRecreationResourceSummaryByIdRaw(
+    requestParameters: GetRecreationResourceSummaryByIdRequest,
+    initOverrides?: RequestInit | runtime.InitOverrideFunction,
+  ): Promise<runtime.ApiResponse<RecreationResourceDetailDto>> {
+    if (requestParameters['recResourceId'] == null) {
+      throw new runtime.RequiredError(
+        'recResourceId',
+        'Required parameter "recResourceId" was null or undefined when calling getRecreationResourceSummaryById().',
+      );
+    }
+
+    const queryParameters: any = {};
+
+    const headerParameters: runtime.HTTPHeaders = {};
+
+    if (this.configuration && this.configuration.accessToken) {
+      const token = this.configuration.accessToken;
+      const tokenString = await token('keycloak', []);
+
+      if (tokenString) {
+        headerParameters['Authorization'] = `Bearer ${tokenString}`;
+      }
+    }
+
+    let urlPath = `/api/recreation-resources/{rec_resource_id}/summary`;
+    urlPath = urlPath.replace(
+      `{${'rec_resource_id'}}`,
+      encodeURIComponent(String(requestParameters['recResourceId'])),
+    );
+
+    const response = await this.request(
+      {
+        path: urlPath,
+        method: 'GET',
+        headers: headerParameters,
+        query: queryParameters,
+      },
+      initOverrides,
+    );
+
+    return new runtime.JSONApiResponse(response, (jsonValue) =>
+      RecreationResourceDetailDtoFromJSON(jsonValue),
+    );
+  }
+
+  /**
+   * Find recreation resource summary by ID
+   */
+  async getRecreationResourceSummaryById(
+    requestParameters: GetRecreationResourceSummaryByIdRequest,
+    initOverrides?: RequestInit | runtime.InitOverrideFunction,
+  ): Promise<RecreationResourceDetailDto> {
+    const response = await this.getRecreationResourceSummaryByIdRaw(
+      requestParameters,
+      initOverrides,
+    );
+    return await response.value();
+  }
+
+  /**
    * Get all trails for a recreation resource
    */
   async getTrailsByRecResourceIdRaw(
@@ -3616,6 +3683,11 @@ export class RecreationResourcesApi extends runtime.BaseAPI {
 
     if (requestParameters['established'] != null) {
       queryParameters['established'] = requestParameters['established'];
+    }
+
+    if (requestParameters['displayOnPublicSite'] != null) {
+      queryParameters['display_on_public_site'] =
+        requestParameters['displayOnPublicSite'];
     }
 
     if (requestParameters['publicAccessStatus'] != null) {

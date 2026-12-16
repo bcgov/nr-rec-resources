@@ -392,7 +392,7 @@ describe('useRecreationResourcesWithGeometry', () => {
         site_point_geometry:
           '{"type":"Point","coordinates":[1517313.7088,514447.53]}',
         recreation_district: {
-          description: 'Boundary-South Okanagan',
+          description: 'South Okanagan – Boundary',
           district_code: 'RDBO',
         },
         recreation_resource_reservation_info: null,

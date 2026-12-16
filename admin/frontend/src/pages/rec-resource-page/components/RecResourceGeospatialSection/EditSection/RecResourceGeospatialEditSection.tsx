@@ -2,11 +2,7 @@ import { useMemo } from 'react';
 import { Controller, useWatch } from 'react-hook-form';
 import { Button, Col, Form, Row, Stack } from 'react-bootstrap';
 import { ROUTE_PATHS } from '@/constants/routes';
-import {
-  GEOMETRY_NUMBER_FORMAT,
-  SITE_TYPE_CODES,
-  UTM_HELP,
-} from '@/constants/geospatial';
+import { GEOMETRY_NUMBER_FORMAT, UTM_HELP } from '@/constants/geospatial';
 import { TOTAL_AREA_TEXT } from '@/utils/helperText';
 import { Route } from '@/routes/rec-resource/$id/geospatial/edit';
 import { RecResourceLocationSection } from '@/pages/rec-resource-page/components/RecResourceLocationSection';
@@ -19,6 +15,7 @@ import {
   utmToWgs84,
 } from '@/pages/rec-resource-page/components/RecResourceGeospatialSection/EditSection/utils/validateUtmAgainstSpatialFeatures';
 import { HelpIcon } from '@/components/help-icon';
+import { summarizeSpatialFeatureGeometry } from '@/pages/rec-resource-page/components/RecResourceGeospatialSection/utils/geometry';
 
 const onNumberChange = (onChange: (v?: number) => void) => {
   return (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -109,34 +106,24 @@ export const RecResourceGeospatialEditSection = () => {
     geospatialData?.longitude?.toFixed(COORD_DECIMALS) ??
     '';
 
-  const isSite = SITE_TYPE_CODES.includes(
-    recResource?.rec_resource_type_code ?? '',
-  );
-  const firstGeometryText =
-    geospatialData?.spatial_feature_geometry?.[0] ??
-    recResource?.spatial_feature_geometry?.[0];
-  const firstGeometryType = (() => {
-    if (!firstGeometryText) return null;
-    try {
-      return (JSON.parse(firstGeometryText) as { type?: string })?.type ?? null;
-    } catch {
-      return null;
-    }
-  })();
-  const showRightOfWay =
-    firstGeometryType === 'LineString' ||
-    firstGeometryType === 'MultiLineString';
+  const spatialFeatureGeometry =
+    geospatialData?.spatial_feature_geometry ??
+    recResource?.spatial_feature_geometry ??
+    [];
+  const { hasLinearGeometry, hasPolygonGeometry } =
+    summarizeSpatialFeatureGeometry(spatialFeatureGeometry);
+  const showArea = hasLinearGeometry || hasPolygonGeometry;
 
   const displayAreaHectares = useMemo(() => {
     const baseArea = geospatialData?.total_area_hectares;
     if (baseArea == null) return undefined;
 
+    if (!hasLinearGeometry) {
+      return baseArea;
+    }
+
     const totalLengthKm = geospatialData?.total_length_km;
-    if (
-      typeof watchedRightOfWay !== 'number' ||
-      Number.isNaN(watchedRightOfWay) ||
-      totalLengthKm == null
-    ) {
+    if (totalLengthKm == null) {
       return baseArea;
     }
 
@@ -144,17 +131,31 @@ export const RecResourceGeospatialEditSection = () => {
       typeof geospatialData?.right_of_way_m === 'number'
         ? geospatialData.right_of_way_m
         : 0;
+    const effectiveRightOfWay =
+      typeof watchedRightOfWay === 'number' && !Number.isNaN(watchedRightOfWay)
+        ? watchedRightOfWay
+        : savedRightOfWay;
 
-    // Keep area in sync with right-of-way edits: area += delta_row(m) * length(km) / 10.
+    const existingLinearArea = (savedRightOfWay * totalLengthKm) / 10;
+    const recalculatedLinearArea = (effectiveRightOfWay * totalLengthKm) / 10;
+
+    // Keep area in sync with right-of-way edits while preserving polygon area contribution.
     const recalculatedArea =
-      baseArea + ((watchedRightOfWay - savedRightOfWay) * totalLengthKm) / 10;
+      baseArea - existingLinearArea + recalculatedLinearArea;
     return Number(recalculatedArea.toFixed(4));
   }, [
+    hasLinearGeometry,
     geospatialData?.total_area_hectares,
     geospatialData?.total_length_km,
     geospatialData?.right_of_way_m,
     watchedRightOfWay,
   ]);
+
+  const displayTotalLength =
+    geospatialData?.total_length_km?.toLocaleString(
+      'en-CA',
+      GEOMETRY_NUMBER_FORMAT,
+    ) ?? '';
 
   const displayTotalArea =
     displayAreaHectares?.toLocaleString('en-CA', GEOMETRY_NUMBER_FORMAT) ?? '';
@@ -313,7 +314,16 @@ export const RecResourceGeospatialEditSection = () => {
             </Form.Group>
           </Col>
 
-          {isSite && (
+          {hasLinearGeometry && (
+            <Col xs={12} md={6}>
+              <Form.Group controlId="total_length_km">
+                <Form.Label>Total length (km)</Form.Label>
+                <Form.Control type="text" value={displayTotalLength} disabled />
+              </Form.Group>
+            </Col>
+          )}
+
+          {showArea && (
             <Col xs={12} md={6}>
               <Form.Group controlId="total_area_hectares">
                 <Form.Label>Total area (ha)</Form.Label>
@@ -323,7 +333,7 @@ export const RecResourceGeospatialEditSection = () => {
             </Col>
           )}
 
-          {showRightOfWay && (
+          {hasLinearGeometry && (
             <Col xs={12} md={6}>
               <Form.Group controlId="right_of_way_m">
                 <Form.Label>Right-of-way width (m)</Form.Label>

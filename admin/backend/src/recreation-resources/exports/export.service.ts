@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { buildDownloadFileName } from '@shared/utils/downloadFileName';
 import { UserContextService } from '@/common/modules/user-context/user-context.service';
 import { isIdirViewerOnly } from '@/auth/sensitive-fields.interceptor';
 import { ExportDownloadQueryDto } from './dtos/export-download-query.dto';
@@ -11,14 +12,15 @@ import { ExportPreviewRow, ExportRepository } from './export.repository';
 /**
  * CSV export columns that must not be visible to IDIR viewer-only users.
  * CLIENT_NUMBER contains agreement holder identity information.
- * ESTIMATED_REPAIR_COST, ACTUAL_REPAIR_COST, and ACTUAL_VALUE (the asset's
- * own monetary value) are financial fields restricted to higher roles.
+ * ESTIMATED_REPAIR_COST, ACTUAL_REPAIR_COST, ACTUAL_VALUE, and DEFAULT_VALUE
+ * are financial fields restricted to higher roles.
  */
 const VIEWER_REDACTED_COLUMNS = new Set([
   'CLIENT_NUMBER',
   'ESTIMATED_REPAIR_COST',
   'ACTUAL_REPAIR_COST',
   'ACTUAL_VALUE',
+  'DEFAULT_VALUE',
 ]);
 
 interface ExportDownloadResult {
@@ -120,7 +122,11 @@ export class ExportService {
 
   private buildDownloadFileName(dataset: string): string {
     const dateStamp = new Date().toISOString().slice(0, 10);
-    return `${dataset}-${dateStamp}.csv`;
+    return buildDownloadFileName({
+      kind: 'exports',
+      parts: [dataset, dateStamp],
+      extension: 'csv',
+    });
   }
 
   private escapeCsvCell(value: string | null | undefined): string {

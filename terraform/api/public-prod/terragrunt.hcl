@@ -9,7 +9,8 @@ generate "prod_tfvars" {
   disable_signature = true
   contents          = <<-EOF
   target_env = "prod"
-  feature_advisory_status = "false"
+  api_custom_domains = ["api.sitesandtrailsbc.ca"]
+  use_api_custom_domain_url = true
   fta_dataload_bucket = "rst-fta-lza-dataload-oracle-prod"
   api_cpu = 512
   api_memory = 1024

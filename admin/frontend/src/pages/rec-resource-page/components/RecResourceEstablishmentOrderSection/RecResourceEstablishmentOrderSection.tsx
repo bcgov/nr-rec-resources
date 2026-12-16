@@ -29,6 +29,7 @@ export const RecResourceEstablishmentOrderSection = ({
     uploadModalState,
     deleteModalState,
     handleUploadClick,
+    handleFileDrop,
     handleUploadConfirm,
     handleUploadCancel,
     handleDeleteConfirm,
@@ -59,6 +60,7 @@ export const RecResourceEstablishmentOrderSection = ({
         items={galleryFiles}
         uploadLabel="Upload"
         onFileUploadTileClick={canModifyFiles ? handleUploadClick : undefined}
+        onFileDrop={canModifyFiles ? handleFileDrop : undefined}
         uploadDisabled={uploadDisabled}
         showInfoBanner={canModifyFiles}
         renderItem={(file) => (
@@ -83,6 +85,7 @@ export const RecResourceEstablishmentOrderSection = ({
         onCancel={handleUploadCancel}
         onConfirm={handleUploadConfirm}
         title="Upload establishment order"
+        showAlert={false}
       />
 
       <DeleteFileModal

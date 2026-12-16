@@ -44,15 +44,17 @@ function getAssetFields(
   const fields: AssetField[] = [
     {
       label: 'Area',
-      value: asset.asset_area != null ? String(asset.asset_area) : null,
+      value: asset.asset_area != null ? `${String(asset.asset_area)} m²` : null,
     },
     {
       label: 'Length',
-      value: asset.asset_length != null ? String(asset.asset_length) : null,
+      value:
+        asset.asset_length != null ? `${String(asset.asset_length)} m` : null,
     },
     {
       label: 'Width',
-      value: asset.asset_width != null ? String(asset.asset_width) : null,
+      value:
+        asset.asset_width != null ? `${String(asset.asset_width)} m` : null,
     },
     {
       label: 'Value',

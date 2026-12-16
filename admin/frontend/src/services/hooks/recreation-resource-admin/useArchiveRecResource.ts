@@ -1,4 +1,5 @@
 import {
+  RecreationResourceDetailUIModel,
   RecreationResourcesApi,
   ResponseError,
   createRetryHandler,
@@ -29,14 +30,38 @@ export function useArchiveRecResource() {
           'archiveResource-error',
         ),
     }),
-    onSuccess: (data, variables) => {
+    onSuccess: (_data, variables) => {
+      const markArchived = (
+        resource?: RecreationResourceDetailUIModel,
+      ): RecreationResourceDetailUIModel | undefined => {
+        if (!resource) {
+          return resource;
+        }
+
+        return {
+          ...resource,
+          rec_status_code: 'AR',
+          display_on_public_site: false,
+        };
+      };
+
       queryClient.setQueryData(
         RECREATION_RESOURCE_QUERY_KEYS.detail(variables.recResourceId),
-        data,
+        (current?: RecreationResourceDetailUIModel) => markArchived(current),
       );
+      queryClient.setQueryData(
+        RECREATION_RESOURCE_QUERY_KEYS.summary(variables.recResourceId),
+        (current?: RecreationResourceDetailUIModel) => markArchived(current),
+      );
+
       // Also refetch to guarantee consistency with server-side transforms/normalization.
       void queryClient.invalidateQueries({
         queryKey: RECREATION_RESOURCE_QUERY_KEYS.detail(
+          variables.recResourceId,
+        ),
+      });
+      void queryClient.invalidateQueries({
+        queryKey: RECREATION_RESOURCE_QUERY_KEYS.summary(
           variables.recResourceId,
         ),
       });
