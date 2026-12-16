@@ -3,6 +3,7 @@ import { getRecreationResourceSuggestions } from '@prisma-generated-sql/getRecre
 import { PrismaService } from '@/prisma.service';
 import { SncscStatusRequestService } from '@/sncsc/sncsc-status-request.service';
 import {
+  BadRequestException,
   Injectable,
   InternalServerErrorException,
   NotFoundException,
@@ -463,6 +464,17 @@ export class RecreationResourceService {
    * @param rec_resource_id - The resource ID
    */
   async archive(rec_resource_id: string): Promise<void> {
+    const hasActiveSncscRequest =
+      await this.recreationResourceRepository.hasActiveSncscRequestForRecResourceId(
+        rec_resource_id,
+      );
+
+    if (hasActiveSncscRequest) {
+      throw new BadRequestException(
+        'Resource cannot be archived while there is an active SNCSC request.',
+      );
+    }
+
     // Perform the update - Prisma errors will be caught by global exception filter
     await this.prisma.recreation_resource.update({
       where: { rec_resource_id },

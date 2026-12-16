@@ -95,9 +95,7 @@ describe('RecResourceArchiveModal', () => {
 
     // Verify error UI state
     await waitFor(() => {
-      expect(
-        screen.getByText("Resource couldn't be archived"),
-      ).toBeInTheDocument();
+      expect(screen.getByText('Network error')).toBeInTheDocument();
       expect(screen.getByText('No changes were made.')).toBeInTheDocument();
     });
 
@@ -125,9 +123,7 @@ describe('RecResourceArchiveModal', () => {
     );
 
     await waitFor(() => {
-      expect(
-        screen.getByText("Resource couldn't be archived"),
-      ).toBeInTheDocument();
+      expect(screen.getByText('Failed')).toBeInTheDocument();
     });
 
     // Click Dismiss (which maps to handleCancel)
@@ -145,5 +141,23 @@ describe('RecResourceArchiveModal', () => {
     expect(
       screen.getByText('Once archived, the resource will:'),
     ).toBeInTheDocument();
+  });
+
+  it('shows blocked archive message and hides archive action when archive is restricted', () => {
+    render(
+      <RecResourceArchiveModal
+        {...defaultProps}
+        archiveBlockedReason="Resource cannot be archived while there is an active SNCSC request."
+      />,
+    );
+
+    expect(
+      screen.getByText(
+        'Resource cannot be archived while there is an active SNCSC request.',
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /Archive resource/i }),
+    ).not.toBeInTheDocument();
   });
 });

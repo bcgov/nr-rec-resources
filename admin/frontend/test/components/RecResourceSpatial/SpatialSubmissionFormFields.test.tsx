@@ -1,4 +1,4 @@
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
 import { DEFAULT_WIZARD_VALUES } from '@/components/RecResourceSpatial/SpatialSubmissionSection.constants';
 import { SpatialSubmissionFormFields } from '@/components/RecResourceSpatial/SpatialSubmissionFormFields';
@@ -134,6 +134,87 @@ describe('SpatialSubmissionFormFields', () => {
     fireEvent.change(select, { target: { value: 'RTE' } });
 
     expect(mockSetValues).toHaveBeenCalled();
+  });
+
+  it('auto-populates feature type to Polygon when a polygon recreation type is selected', () => {
+    render(
+      <SpatialSubmissionFormFields
+        {...defaultProps}
+        recreationTypeOptions={[
+          { id: 'SITE', label: 'Recreation Site' },
+          { id: 'TRAIL', label: 'Recreation trail established' },
+        ]}
+      />,
+    );
+
+    fireEvent.change(screen.getByLabelText('Recreation type'), {
+      target: { value: 'SITE' },
+    });
+
+    const updater = mockSetValues.mock.calls.at(-1)?.[0] as (
+      values: WizardValues,
+    ) => WizardValues;
+    const result = updater(DEFAULT_WIZARD_VALUES);
+
+    expect(result.recreationType).toBe('SITE');
+    expect(result.featureType).toBe('Polygon');
+  });
+
+  it('preserves current feature type for ungrouped recreation types', () => {
+    render(
+      <SpatialSubmissionFormFields
+        {...defaultProps}
+        recreationTypeOptions={[
+          { id: 'OTHER', label: 'Other type' },
+          { id: 'TRAIL', label: 'Recreation trail established' },
+        ]}
+      />,
+    );
+
+    fireEvent.change(screen.getByLabelText('Recreation type'), {
+      target: { value: 'OTHER' },
+    });
+
+    const updater = mockSetValues.mock.calls.at(-1)?.[0] as (
+      values: WizardValues,
+    ) => WizardValues;
+    const result = updater({
+      ...DEFAULT_WIZARD_VALUES,
+      featureType: 'LineString',
+    });
+
+    expect(result.recreationType).toBe('OTHER');
+    expect(result.featureType).toBe('LineString');
+  });
+
+  it('auto-populates feature type on initial render when recreation type is preset', async () => {
+    render(
+      <SpatialSubmissionFormFields
+        {...defaultProps}
+        values={{
+          ...DEFAULT_WIZARD_VALUES,
+          recreationType: 'SITE',
+        }}
+        recreationTypeOptions={[
+          { id: 'SITE', label: 'Recreation Site' },
+          { id: 'TRAIL', label: 'Recreation trail established' },
+        ]}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(mockSetValues).toHaveBeenCalled();
+    });
+
+    const updater = mockSetValues.mock.calls.at(-1)?.[0] as (
+      values: WizardValues,
+    ) => WizardValues;
+    const result = updater({
+      ...DEFAULT_WIZARD_VALUES,
+      recreationType: 'SITE',
+    });
+
+    expect(result.featureType).toBe('Polygon');
   });
 
   it('displays feature type options', () => {
