@@ -11,6 +11,15 @@ import {
   ACT_ADVISORIES_ROUTE_PREFIX,
 } from './act/act.constants';
 import { AppConfigService } from './app-config/app-config.service';
+import { BCGW_PATH, BCGW_ROUTE_PREFIX } from './bcgw/bcgw.constants';
+import {
+  EXHIBIT_A_PATH,
+  EXHIBIT_A_ROUTE_PREFIX,
+} from './exhibit-a/exhibit-a.constants';
+import {
+  SNCSC_SPATIAL_SUBMISSIONS_PATH,
+  SNCSC_SPATIAL_SUBMISSIONS_ROUTE_PREFIX,
+} from './sncsc/sncsc.constants';
 import { AppModule } from './app.module';
 import { createRouteFailureMetricsHandler } from './config/route-failure-metrics.config';
 import { createSwaggerActTokenProxyHandler } from './config/swagger-act-token-proxy.config';
@@ -18,6 +27,18 @@ import { setupAdminSwagger } from './config/swagger.config';
 import { customLogger } from './common/logger.config';
 
 const SWAGGER_ACT_TOKEN_PROXY_PATH = '/api/docs/oauth2/token';
+
+// Routes external systems call into. Each one gets failure metrics + logs,
+// and needs a matching entry in integration_routes in monitoring.tf.
+const INTEGRATION_ROUTES = [
+  { prefix: ACT_ADVISORIES_ROUTE_PREFIX, route: ACT_ADVISORIES_PATH },
+  {
+    prefix: SNCSC_SPATIAL_SUBMISSIONS_ROUTE_PREFIX,
+    route: SNCSC_SPATIAL_SUBMISSIONS_PATH,
+  },
+  { prefix: EXHIBIT_A_ROUTE_PREFIX, route: EXHIBIT_A_PATH },
+  { prefix: BCGW_ROUTE_PREFIX, route: BCGW_PATH },
+];
 
 /**
  * Bootstrap function to initialize the NestJS application.
@@ -60,15 +81,12 @@ export async function bootstrap() {
     prefix: 'v',
   });
 
-  // Records failed Act requests that ApiMetricsInterceptor never sees, most
-  // importantly the 401 / 403 thrown by guards before interceptors run.
-  app.use(
-    ACT_ADVISORIES_ROUTE_PREFIX,
-    createRouteFailureMetricsHandler(
-      ACT_ADVISORIES_PATH,
-      app.get(ApiMetricsService),
-    ),
-  );
+  // Records failed integration requests that ApiMetricsInterceptor never
+  // sees, most importantly the 401 / 403 thrown by guards before interceptors run.
+  const apiMetricsService = app.get(ApiMetricsService);
+  for (const { prefix, route } of INTEGRATION_ROUTES) {
+    app.use(prefix, createRouteFailureMetricsHandler(route, apiMetricsService));
+  }
 
   // Same-origin proxy for the Act team's CSS OAuth2 Client Credentials token
   // exchange, so Swagger UI can call it without hitting CSS's CORS/CSP rules.
