@@ -97,6 +97,23 @@
     pointer-events: none;
   }
 
+  &__actions-notice {
+    background-color: #f0f4fa;
+    border-color: #cedff2;
+    color: $colorBlue;
+
+    ul {
+      color: $colorGrey;
+    }
+  }
+
+  &__submission-controls > .btn:disabled {
+    background-color: #e9eaee;
+    border-color: #c7c7c7;
+    color: #656b74;
+    opacity: 1;
+  }
+
   &__modal-map-preview {
     border: 1px solid $colorGreyLight;
     border-radius: 4px;
