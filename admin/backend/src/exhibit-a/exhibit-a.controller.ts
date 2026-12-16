@@ -30,6 +30,7 @@ import {
   CreateExhibitAByApplicationGuidResultDto,
 } from './dto/generate-exhibit-a.dto';
 import { ExhibitAService } from './exhibit-a.service';
+import { EXHIBIT_A_PATH } from './exhibit-a.constants';
 
 @ApiTags('sncsc')
 @ApiExtraModels(CreateExhibitAByApplicationGuidResultDto)
@@ -49,7 +50,7 @@ import { ExhibitAService } from './exhibit-a.service';
   ],
   ROLE_MODE.ANY,
 )
-@Controller({ path: 'exhibit-a', version: '1' })
+@Controller({ path: EXHIBIT_A_PATH, version: '1' })
 export class ExhibitAController {
   constructor(private readonly exhibitAService: ExhibitAService) {}
 
