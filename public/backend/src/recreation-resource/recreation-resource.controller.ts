@@ -32,6 +32,7 @@ import { AlphabeticalRecreationResourceDto } from './dto/alphabetical-recreation
 import { FsaResourceService } from './service/fsa-resource.service';
 import { RecreationResourceSummaryService } from './service/recreation-resource-summary.service';
 import { PaginatedRecreationResourceSummaryDto } from './dto/paginated-recreation-resource-summary.dto';
+import { ParseChangedSincePipe } from './pipes/parse-changed-since.pipe';
 
 @ApiTags('recreation-resource')
 @Controller({ path: 'recreation-resource', version: '1' })
@@ -264,15 +265,29 @@ export class RecreationResourceController {
     type: Number,
     description: 'Page number, defaults to 1',
   })
+  @ApiQuery({
+    name: 'changedSince',
+    required: false,
+    type: String,
+    example: '2026-12-07T18:00:00Z',
+    description:
+      'Return resources changed on or after this ISO 8601 date or timestamp. ' +
+      'Date-only and timezone-free values are interpreted as UTC. Encode + in timezone offsets as %2B.',
+  })
   @ApiResponse({
     status: 200,
     description: 'Paginated summary list of recreation resources',
     type: PaginatedRecreationResourceSummaryDto,
   })
+  @ApiResponse({
+    status: 400,
+    description: 'Invalid changedSince ISO 8601 date or timestamp',
+  })
   async getSummary(
     @Query('page', new DefaultValuePipe(1), ParseIntPipe) page: number,
+    @Query('changedSince', ParseChangedSincePipe) changedSince?: Date,
   ): Promise<PaginatedRecreationResourceSummaryDto> {
-    return this.recreationResourceSummaryService.findAll(page);
+    return this.recreationResourceSummaryService.findAll(page, changedSince);
   }
 
   @Get(':id')

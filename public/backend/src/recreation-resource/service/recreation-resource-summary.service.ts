@@ -12,6 +12,7 @@ export class RecreationResourceSummaryService {
 
   async findAll(
     page: number = 1,
+    changedSince?: Date,
   ): Promise<PaginatedRecreationResourceSummaryDto> {
     const currentPage = Math.max(page, 1);
     const offset =
@@ -22,6 +23,7 @@ export class RecreationResourceSummaryService {
         getRecreationResourceSummary(
           RecreationResourceSummaryService.PAGE_SIZE,
           offset,
+          changedSince ?? null,
         ),
       );
 
