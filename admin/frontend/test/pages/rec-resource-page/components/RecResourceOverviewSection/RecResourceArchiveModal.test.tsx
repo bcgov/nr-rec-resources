@@ -2,6 +2,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { RecResourceArchiveModal } from '@/pages/rec-resource-page/components/RecResourceOverviewSection/RecResourceArchiveModal';
+import { ResponseError } from '@/services/recreation-resource-admin';
 
 // Mock dependencies
 const mockMutateAsync = vi.fn();
@@ -27,7 +28,7 @@ describe('RecResourceArchiveModal', () => {
   };
 
   beforeEach(() => {
-    vi.clearAllMocks();
+    vi.resetAllMocks();
   });
 
   it('renders correctly when show is true', () => {
@@ -143,6 +144,117 @@ describe('RecResourceArchiveModal', () => {
     ).toBeInTheDocument();
   });
 
+  it.each([
+    {
+      body: { message: 'Active SNCSC request' },
+      expected: 'Active SNCSC request',
+    },
+    {
+      body: { message: ['First error', 'Second error'] },
+      expected: 'First error',
+    },
+    { body: { message: [] }, expected: "Resource couldn't be archived" },
+    { body: { message: [''] }, expected: "Resource couldn't be archived" },
+    { body: {}, expected: "Resource couldn't be archived" },
+  ])('displays the API error for $body', async ({ body, expected }) => {
+    const response = new Response(JSON.stringify(body), { status: 400 });
+    mockMutateAsync.mockRejectedValueOnce(new ResponseError(response));
+    const user = userEvent.setup();
+    render(<RecResourceArchiveModal {...defaultProps} />);
+
+    await user.click(screen.getByRole('button', { name: 'Archive resource' }));
+
+    expect(await screen.findByText(expected)).toBeInTheDocument();
+    expect(screen.getByText('No changes were made.')).toBeInTheDocument();
+    expect(defaultProps.onCancel).not.toHaveBeenCalled();
+    expect(response.bodyUsed).toBe(false);
+    expect(screen.queryByText('Second error')).not.toBeInTheDocument();
+  });
+
+  it.each([
+    new ResponseError(new Response('invalid JSON', { status: 500 })),
+    new Error('   '),
+    'Unknown failure',
+    null,
+  ])(
+    'displays the default message for an unusable error: %s',
+    async (error) => {
+      mockMutateAsync.mockRejectedValueOnce(error);
+      const user = userEvent.setup();
+      render(<RecResourceArchiveModal {...defaultProps} />);
+
+      await user.click(
+        screen.getByRole('button', { name: 'Archive resource' }),
+      );
+
+      expect(
+        await screen.findByText("Resource couldn't be archived"),
+      ).toBeInTheDocument();
+      expect(defaultProps.onCancel).not.toHaveBeenCalled();
+    },
+  );
+
+  it('falls back to the ResponseError message when the API has no message', async () => {
+    mockMutateAsync.mockRejectedValueOnce(
+      new ResponseError(
+        new Response('{}', { status: 500 }),
+        'Service unavailable',
+      ),
+    );
+    const user = userEvent.setup();
+    render(<RecResourceArchiveModal {...defaultProps} />);
+
+    await user.click(screen.getByRole('button', { name: 'Archive resource' }));
+
+    expect(await screen.findByText('Service unavailable')).toBeInTheDocument();
+  });
+
+  it('successfully retries an archive after a failure', async () => {
+    mockMutateAsync
+      .mockRejectedValueOnce(new Error('Temporary failure'))
+      .mockResolvedValueOnce(undefined);
+    const user = userEvent.setup();
+    render(<RecResourceArchiveModal {...defaultProps} />);
+
+    await user.click(screen.getByRole('button', { name: 'Archive resource' }));
+    await user.click(await screen.findByRole('button', { name: 'Try again' }));
+
+    await waitFor(() => expect(defaultProps.onCancel).toHaveBeenCalledTimes(1));
+    expect(mockMutateAsync).toHaveBeenCalledTimes(2);
+    expect(mockMutateAsync).toHaveBeenLastCalledWith({
+      recResourceId: 'res-123',
+    });
+  });
+
+  it('resets the error state when closed with the header button', async () => {
+    mockMutateAsync.mockRejectedValueOnce(new Error('Temporary failure'));
+    const user = userEvent.setup();
+    render(<RecResourceArchiveModal {...defaultProps} />);
+
+    await user.click(screen.getByRole('button', { name: 'Archive resource' }));
+    await screen.findByText('Temporary failure');
+    await user.click(screen.getByRole('button', { name: 'Close' }));
+
+    expect(defaultProps.onCancel).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText('Temporary failure')).not.toBeInTheDocument();
+    expect(
+      screen.getByText('Capitalized(tennis court) (res-123) will be archived.'),
+    ).toBeInTheDocument();
+  });
+
+  it('allows archiving when the restriction is only whitespace', async () => {
+    mockMutateAsync.mockResolvedValueOnce(undefined);
+    const user = userEvent.setup();
+    render(
+      <RecResourceArchiveModal {...defaultProps} archiveBlockedReason="   " />,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Archive resource' }));
+
+    expect(mockMutateAsync).toHaveBeenCalledWith({ recResourceId: 'res-123' });
+    await waitFor(() => expect(defaultProps.onCancel).toHaveBeenCalledTimes(1));
+  });
+
   it('shows blocked archive message and hides archive action when archive is restricted', () => {
     render(
       <RecResourceArchiveModal
@@ -159,5 +271,6 @@ describe('RecResourceArchiveModal', () => {
     expect(
       screen.queryByRole('button', { name: /Archive resource/i }),
     ).not.toBeInTheDocument();
+    expect(mockMutateAsync).not.toHaveBeenCalled();
   });
 });

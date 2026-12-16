@@ -1,5 +1,5 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
-import { describe, it, expect, vi } from 'vitest';
+import { beforeEach, describe, it, expect, vi } from 'vitest';
 import { DEFAULT_WIZARD_VALUES } from '@/components/RecResourceSpatial/SpatialSubmissionSection.constants';
 import { SpatialSubmissionFormFields } from '@/components/RecResourceSpatial/SpatialSubmissionFormFields';
 import { WizardValues } from '@/components/RecResourceSpatial/SpatialSubmissionSection.types';
@@ -32,6 +32,11 @@ describe('SpatialSubmissionFormFields', () => {
     onSpatialFilesChange: mockOnSpatialFilesChange,
     onValidateSpatialFile: mockOnValidateSpatialFile,
   };
+
+  beforeEach(() => {
+    vi.resetAllMocks();
+    mockHasMissingField.mockReturnValue(false);
+  });
 
   it('renders all form fields', () => {
     render(<SpatialSubmissionFormFields {...defaultProps} />);
@@ -215,6 +220,105 @@ describe('SpatialSubmissionFormFields', () => {
     });
 
     expect(result.featureType).toBe('Polygon');
+  });
+
+  it.each([
+    { selection: 'TRAIL', expected: 'LineString' },
+    { selection: '', expected: '' },
+  ])(
+    'sets feature type to $expected when selecting $selection',
+    ({ selection, expected }) => {
+      const values = {
+        ...DEFAULT_WIZARD_VALUES,
+        recreationType: 'SITE',
+        featureType: 'Polygon',
+      };
+      render(
+        <SpatialSubmissionFormFields
+          {...defaultProps}
+          values={values}
+          recreationTypeOptions={[
+            { id: 'SITE', label: 'Recreation Site' },
+            { id: 'TRAIL', label: '  RECREATION TRAIL ESTABLISHED  ' },
+          ]}
+        />,
+      );
+
+      fireEvent.change(screen.getByLabelText('Recreation type'), {
+        target: { value: selection },
+      });
+
+      expect(mockSetValues).toHaveBeenCalledTimes(1);
+      const updater = mockSetValues.mock.calls[0][0] as (
+        previous: WizardValues,
+      ) => WizardValues;
+      expect(updater(values)).toEqual({
+        ...values,
+        recreationType: selection,
+        featureType: expected,
+      });
+    },
+  );
+
+  it('infers a linear feature type for a preset trail', () => {
+    const values = { ...DEFAULT_WIZARD_VALUES, recreationType: 'TRAIL' };
+    render(
+      <SpatialSubmissionFormFields
+        {...defaultProps}
+        values={values}
+        recreationTypeOptions={[
+          { id: 'TRAIL', label: 'Rec trail established' },
+        ]}
+      />,
+    );
+
+    expect(mockSetValues).toHaveBeenCalledTimes(1);
+    const updater = mockSetValues.mock.calls[0][0] as (
+      previous: WizardValues,
+    ) => WizardValues;
+    expect(updater(values)).toEqual({ ...values, featureType: 'LineString' });
+  });
+
+  it.each([
+    { recreationType: 'OTHER', featureType: '' },
+    { recreationType: 'SITE', featureType: 'LineString' },
+    { recreationType: '', featureType: '' },
+  ])(
+    'does not infer a feature type for $recreationType with $featureType',
+    (preset) => {
+      render(
+        <SpatialSubmissionFormFields
+          {...defaultProps}
+          values={{ ...DEFAULT_WIZARD_VALUES, ...preset }}
+          recreationTypeOptions={[
+            { id: 'SITE', label: 'Recreation Site' },
+            { id: 'OTHER', label: 'Other type' },
+          ]}
+        />,
+      );
+
+      expect(mockSetValues).not.toHaveBeenCalled();
+    },
+  );
+
+  it('suppresses missing district validation in edit mode only', () => {
+    mockHasMissingField.mockReturnValue(true);
+    render(<SpatialSubmissionFormFields {...defaultProps} editMode />);
+
+    expect(screen.getByLabelText('Natural resource district')).not.toHaveClass(
+      'is-invalid',
+    );
+    expect(screen.getByLabelText('Recreation district')).not.toHaveClass(
+      'is-invalid',
+    );
+    for (const label of [
+      'Recreation type',
+      'Feature type',
+      'Submitter name',
+      'Email address',
+    ]) {
+      expect(screen.getByLabelText(label)).toHaveClass('is-invalid');
+    }
   });
 
   it('displays feature type options', () => {
