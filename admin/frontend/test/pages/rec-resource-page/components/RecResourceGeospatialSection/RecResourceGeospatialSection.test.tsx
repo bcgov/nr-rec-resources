@@ -204,9 +204,16 @@ vi.mock(
 );
 
 vi.mock('@/components/RecResourceSpatial/SpatialSubmissionSection', () => ({
-  SpatialSubmissionSection: ({ onCancel }: { onCancel?: () => void }) => (
+  SpatialSubmissionSection: ({
+    onCancel,
+    embeddedHeading,
+  }: {
+    onCancel?: () => void;
+    embeddedHeading?: string;
+  }) => (
     <div data-testid="mock-spatial-submission">
       SpatialSubmissionSection
+      <h3>{embeddedHeading}</h3>
       <button type="button" onClick={onCancel}>
         Cancel create
       </button>
@@ -801,6 +808,7 @@ describe('RecResourceGeospatialSection', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Amend' }));
 
     expect(screen.getByTestId('mock-spatial-submission')).toBeDefined();
+    expect(screen.getByRole('heading', { name: 'Amend' })).toBeInTheDocument();
   });
 
   it('shows both unavailable actions when there is a pending spatial submission', () => {
@@ -1708,7 +1716,7 @@ describe('RecResourceGeospatialSection', () => {
   });
 
   it('opens unarchive options for archived resources and can continue to upload flow', () => {
-    mockUseRecResource.mockReturnValueOnce({
+    mockUseRecResource.mockReturnValue({
       rec_resource_id: 'REC0001',
       recResource: {
         rec_status_code: 'AR',
@@ -1734,7 +1742,7 @@ describe('RecResourceGeospatialSection', () => {
 
     render(<RecResourceGeospatialSection />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Unarchive' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Amend' }));
     expect(
       screen.getByText('How do you want to restore this file?'),
     ).toBeInTheDocument();
@@ -1742,6 +1750,8 @@ describe('RecResourceGeospatialSection', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Continue to upload' }));
 
     expect(screen.getByTestId('mock-spatial-submission')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Amend' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Create new' })).toBeNull();
     expect(
       screen.queryByText('How do you want to restore this file?'),
     ).not.toBeInTheDocument();

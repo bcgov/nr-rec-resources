@@ -9,19 +9,21 @@ import type {
 } from './SpatialSubmissionSection.types';
 import type { SubmissionMetadata } from './spatialSubmissionUtils';
 
-const POLYGON_RECREATION_TYPE_LABELS = [
-  'Interpretive forest',
-  'Recreation Reserve',
-  'Recreation Site',
-  'Trail based recreation area',
+const POLYGON_RECREATION_TYPES = [
+  { id: 'IF', labels: ['Interpretive forest'] },
+  { id: 'RR', labels: ['Recreation Reserve'] },
+  { id: 'SIT', labels: ['Recreation Site'] },
+  { id: 'TRB', labels: ['Trail based recreation area'] },
 ] as const;
 
-const LINEAR_RECREATION_TYPE_LABELS = [
-  'Interpretive forest trail',
-  'Recreation trail established',
-  'Rec trail established',
-  'Recreation trail reserve',
-  'Trail based recreation linear',
+const LINEAR_RECREATION_TYPES = [
+  { id: 'IFT', labels: ['Interpretive forest trail'] },
+  {
+    id: 'RTE',
+    labels: ['Recreation trail established', 'Rec trail established'],
+  },
+  { id: 'RTR', labels: ['Recreation trail reserve'] },
+  { id: 'TBL', labels: ['Trail based recreation linear'] },
 ] as const;
 
 const normalizeOptionLabel = (label?: string | null): string =>
@@ -87,31 +89,26 @@ export const SpatialSubmissionFormFields = ({
   const normalizedRecreationDistrictOptions = recreationDistrictOptions ?? [];
   const isDistrictOptionsLoading = areDistrictOptionsLoading ?? false;
   const groupedOptionLookup = new Set<string>();
-  const polygonOptions = POLYGON_RECREATION_TYPE_LABELS.flatMap(
-    (targetLabel) => {
-      const match = recreationTypeOptions.find(
-        (option) =>
-          normalizeOptionLabel(option.label) ===
-          normalizeOptionLabel(targetLabel),
-      );
+  const findGroupedOptions = (
+    types: readonly { id: string; labels: readonly string[] }[],
+  ) =>
+    types.flatMap(({ id, labels }) => {
+      const match =
+        recreationTypeOptions.find((option) => option.id === id) ??
+        recreationTypeOptions.find((option) =>
+          labels.some(
+            (label) =>
+              normalizeOptionLabel(option.label) ===
+              normalizeOptionLabel(label),
+          ),
+        );
       if (match?.id) {
         groupedOptionLookup.add(match.id);
       }
       return match ? [match] : [];
-    },
-  );
-
-  const linearOptions = LINEAR_RECREATION_TYPE_LABELS.flatMap((targetLabel) => {
-    const match = recreationTypeOptions.find(
-      (option) =>
-        normalizeOptionLabel(option.label) ===
-        normalizeOptionLabel(targetLabel),
-    );
-    if (match?.id) {
-      groupedOptionLookup.add(match.id);
-    }
-    return match ? [match] : [];
-  });
+    });
+  const polygonOptions = findGroupedOptions(POLYGON_RECREATION_TYPES);
+  const linearOptions = findGroupedOptions(LINEAR_RECREATION_TYPES);
 
   const ungroupedOptions = recreationTypeOptions.filter(
     (option) => !option.id || !groupedOptionLookup.has(option.id),
@@ -136,23 +133,30 @@ export const SpatialSubmissionFormFields = ({
     return null;
   };
 
+  const inferredFeatureType = resolveFeatureTypeForRecreationType(
+    values.recreationType,
+  );
+
   useEffect(() => {
     if (values.featureType || !values.recreationType) {
       return;
     }
 
-    const nextFeatureType = resolveFeatureTypeForRecreationType(
-      values.recreationType,
-    );
-    if (!nextFeatureType) {
+    if (!inferredFeatureType) {
       return;
     }
 
-    setValues((prev) => ({
-      ...prev,
-      featureType: nextFeatureType,
-    }));
-  }, [setValues, values.featureType, values.recreationType]);
+    setValues((prev) =>
+      prev.featureType || prev.recreationType !== values.recreationType
+        ? prev
+        : { ...prev, featureType: inferredFeatureType },
+    );
+  }, [
+    setValues,
+    values.featureType,
+    values.recreationType,
+    inferredFeatureType,
+  ]);
   const selectedGroupName =
     selectedFiles[0]?.name.replace(/\.[^.]+$/, '') ?? 'Selected files';
   const formatFileSize = (sizeInBytes: number) => {
