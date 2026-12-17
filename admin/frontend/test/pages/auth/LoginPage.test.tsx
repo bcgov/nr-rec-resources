@@ -56,7 +56,8 @@ describe('LoginPage', () => {
     const loginButtons = screen.getAllByRole('button', { name: /Login/i });
     fireEvent.click(loginButtons[0]);
 
-    expect(mockLogin).toHaveBeenCalledWith('/'); // default ROUTE_PATHS.LANDING is '/'
+    // no path, so login redirects back to the current URL (keeps query params)
+    expect(mockLogin).toHaveBeenCalledWith();
     expect(mockLogin).toHaveBeenCalledOnce();
   });
 });
