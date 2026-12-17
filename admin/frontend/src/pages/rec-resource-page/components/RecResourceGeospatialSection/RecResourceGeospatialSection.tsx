@@ -161,7 +161,6 @@ export function RecResourceGeospatialSection() {
     unarchive.openOptions();
   };
 
-  const createButtonLabel = isArchived ? 'Unarchive' : 'Amend';
   const handleCreateOrUnarchive = isArchived
     ? handleStartUnarchive
     : () => {
@@ -241,7 +240,7 @@ export function RecResourceGeospatialSection() {
                       : undefined
                   }
                 >
-                  {createButtonLabel}
+                  Amend
                 </Button>
                 {!isArchived && recResource && (
                   <Button
@@ -335,6 +334,7 @@ export function RecResourceGeospatialSection() {
                 useGeospatialCompactForm={true}
                 existingSectionIds={geospatialData?.section_ids ?? undefined}
                 showCreateHeading={true}
+                embeddedHeading="Amend"
                 onCancel={() => setIsSpatialSubmissionOpen(false)}
                 onSubmissionResult={(status) => {
                   if (status.variant === 'success') {

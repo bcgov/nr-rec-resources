@@ -347,7 +347,7 @@ describe('SpatialSubmissionSection', () => {
     await waitFor(() => {
       expect(screen.getByLabelText(/recreation type/i)).toHaveValue('SIT');
     });
-    expect(screen.getByLabelText('Feature type')).toHaveValue('');
+    expect(screen.getByLabelText('Feature type')).toHaveValue('Polygon');
     expect(screen.getByRole('option', { name: 'Linear' })).toBeDefined();
     expect(screen.getByRole('option', { name: 'Polygon' })).toBeDefined();
     expect(
@@ -379,6 +379,48 @@ describe('SpatialSubmissionSection', () => {
         'Upload either one .zip shapefile bundle or matching .shp, .dbf, .shx files (optional .prj/.cpg).',
       ),
     ).toBeDefined();
+  });
+
+  it('requires revalidation when the selected recreation type changes geometry', async () => {
+    render(
+      <SpatialSubmissionSection
+        recResourceId="REC123"
+        defaultRecreationTypeCode="SIT"
+        defaultNaturalResourceDistrict="DCC"
+        defaultRecreationDistrict="RDCC"
+        showCreateHeading
+      />,
+    );
+
+    fireEvent.change(screen.getByLabelText('Spatial file'), {
+      target: { files: [new File(['shp'], 'submission.shp')] },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Validate' }));
+    await waitFor(() =>
+      expect(
+        screen.getByText('Spatial file validated successfully.'),
+      ).toBeDefined(),
+    );
+    const createButton = screen.getByRole('button', { name: 'Create request' });
+    expect(createButton).toBeEnabled();
+
+    fireEvent.change(screen.getByLabelText('Recreation type'), {
+      target: { value: 'RTE' },
+    });
+    expect(screen.getByLabelText('Feature type')).toHaveValue('LineString');
+    expect(createButton).toBeDisabled();
+    expect(
+      screen.queryByText('Spatial file validated successfully.'),
+    ).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Validate' }));
+    await waitFor(() =>
+      expect(
+        screen.getByText(/does not match expected LineString/),
+      ).toBeDefined(),
+    );
+    expect(createButton).toBeDisabled();
+    expect(mockCreateMapFeatures).not.toHaveBeenCalled();
   });
 
   it('auto-fills email address and submitter name from the logged-in user', async () => {
@@ -1335,5 +1377,19 @@ describe('SpatialSubmissionSection', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(onCancel).toHaveBeenCalledTimes(1);
+  });
+
+  it('renders the supplied embedded heading', () => {
+    render(
+      <SpatialSubmissionSection
+        recResourceId="REC123"
+        showCreateHeading
+        embeddedHeading="Amend"
+        useGeospatialCompactForm
+      />,
+    );
+
+    expect(screen.getByRole('heading', { name: 'Amend' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Create new' })).toBeNull();
   });
 });
