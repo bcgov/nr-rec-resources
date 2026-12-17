@@ -182,7 +182,7 @@ export function useAdminSearchController(search: AdminSearchRouteState) {
     [recStatusOptionsByType],
   );
   const updateSearch = (nextSearch: AdminSearchRouteState) =>
-    navigate({
+    void navigate({
       to: ROUTE_PATHS.LANDING,
       search: serializeAdminSearchRouteState(nextSearch),
       resetScroll: false,
