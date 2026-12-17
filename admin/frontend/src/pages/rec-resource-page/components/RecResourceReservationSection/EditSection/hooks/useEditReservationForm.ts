@@ -1,3 +1,4 @@
+import { useRecResourceNavigate } from '@/pages/rec-resource-page/hooks/useRecResourceNavigate';
 import { ROUTE_PATHS } from '@/constants/routes';
 import {
   RecreationResourceReservationInfoDto,
@@ -17,7 +18,6 @@ import {
   EditReservationFormData,
   createEditReservationSchema,
 } from '@/pages/rec-resource-page/components/RecResourceReservationSection/EditSection/schemas';
-import { useNavigate } from '@tanstack/react-router';
 import { useMemo } from 'react';
 import { useForm, type Resolver } from 'react-hook-form';
 import useUpdateRecreationResourceReservation from '@/services/hooks/recreation-resource-admin/useUpdateRecreationResourceReservation';
@@ -32,7 +32,7 @@ export const useEditReservationForm = (
   recResourceId: string,
   recResourceReservationInfo: RecreationResourceReservationInfoDto | null,
 ) => {
-  const navigate = useNavigate();
+  const navigate = useRecResourceNavigate();
   const updateMutation = useUpdateRecreationResourceReservation();
 
   // Create schema with district options for validation

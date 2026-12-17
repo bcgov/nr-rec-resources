@@ -1,3 +1,4 @@
+import { useRecResourceNavigate } from '@/pages/rec-resource-page/hooks/useRecResourceNavigate';
 import { ROUTE_PATHS } from '@/constants/routes';
 import {
   RecreationResourceDetailUIModel,
@@ -13,7 +14,6 @@ import {
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMemo } from 'react';
 import { useForm, useWatch, type Resolver } from 'react-hook-form';
-import { useNavigate } from '@tanstack/react-router';
 import { EditResourceFormData, createEditResourceSchema } from '../schemas';
 import {
   buildAccessOptionValue,
@@ -30,7 +30,7 @@ export const useEditResourceForm = (
   recResource: RecreationResourceDetailUIModel,
   districtOptions: RecreationResourceOptionUIModel[] = [],
 ) => {
-  const navigate = useNavigate();
+  const navigate = useRecResourceNavigate();
   const updateMutation = useUpdateRecreationResource();
 
   // Create schema with district options for validation

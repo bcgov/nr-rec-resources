@@ -105,6 +105,7 @@ describe('RecResourceVerticalNav', () => {
     await user.click(filesLinks[0]);
 
     expect(mockNavigate).toHaveBeenCalledWith({
+      replace: true,
       to: ROUTE_PATHS.REC_RESOURCE_FILES,
       params: { id: 'test-resource-123' },
     });

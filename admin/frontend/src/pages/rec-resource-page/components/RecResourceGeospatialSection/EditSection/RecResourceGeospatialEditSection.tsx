@@ -166,6 +166,7 @@ export const RecResourceGeospatialEditSection = () => {
         <h2>Edit geospatial</h2>
         <Stack direction="horizontal" gap={2}>
           <Link
+            replace
             to={ROUTE_PATHS.REC_RESOURCE_GEOSPATIAL.replace(
               '$id',
               recResourceId,

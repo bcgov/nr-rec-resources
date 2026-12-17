@@ -53,6 +53,7 @@ describe('Requests Route', () => {
       {
         label: 'Home',
         href: '/',
+        search: {},
       },
       {
         label: 'Requests',

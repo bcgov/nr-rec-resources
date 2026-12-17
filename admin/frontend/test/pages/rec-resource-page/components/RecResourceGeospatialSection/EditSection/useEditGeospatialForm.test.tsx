@@ -104,6 +104,7 @@ describe('useEditGeospatialForm', () => {
       'Geospatial data updated successfully.',
     );
     expect(mockNavigate).toHaveBeenCalledWith({
+      replace: true,
       to: ROUTE_PATHS.REC_RESOURCE_GEOSPATIAL,
       params: { id: 'REC123' },
     });

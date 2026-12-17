@@ -1,5 +1,6 @@
 import { buildActLoginUrl } from '@/utils/actUrls';
 import { ROUTE_PATHS } from '@/constants/routes';
+import { readAdminSearchLastSearch } from '@/pages/search/utils/storage';
 
 export const EXTERNAL_LINKS = {
   FTA: 'https://apps.nrs.gov.bc.ca/int/fta/',
@@ -14,6 +15,8 @@ export const menuLinks = [
     text: 'Search',
     icon: '/images/sidebar/search-icon.svg',
     iconAlt: 'Search icon',
+    // reopen search with the filters staff last used
+    getSearch: readAdminSearchLastSearch,
   },
   {
     url: ROUTE_PATHS.CREATE_NEW,

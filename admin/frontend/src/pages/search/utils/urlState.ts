@@ -95,6 +95,11 @@ export const serializeAdminSearchRouteState = (
     search.recStatus = serializeListFilter(state.recStatus);
   }
 
+  // only matters while no file status is picked
+  if (state.noDefaultStatus && state.recStatus.length === 0) {
+    search.noDefaultStatus = true;
+  }
+
   return search;
 };
 

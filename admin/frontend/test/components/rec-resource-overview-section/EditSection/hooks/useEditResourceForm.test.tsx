@@ -261,6 +261,7 @@ describe('useEditResourceForm', () => {
 
       await waitFor(() => {
         expect(mockNavigate).toHaveBeenCalledWith({
+          replace: true,
           to: ROUTE_PATHS.REC_RESOURCE_OVERVIEW,
           params: { id: '123' },
         });

@@ -1,9 +1,9 @@
+import { useRecResourceNavigate } from '@/pages/rec-resource-page/hooks/useRecResourceNavigate';
 import { useCreateFee } from '@/services';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useEffect } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { ROUTE_PATHS } from '@/constants/routes';
-import { useNavigate } from '@tanstack/react-router';
 import {
   AddFeeFormData,
   FEE_APPLIES_OPTIONS,
@@ -44,7 +44,7 @@ const prepareFeeData = (data: AddFeeFormData, recResourceId: string) => {
 
 export const useAddFeeForm = (recResourceId: string) => {
   const createMutation = useCreateFee();
-  const navigate = useNavigate();
+  const navigate = useRecResourceNavigate();
 
   const defaultValues: AddFeeFormData = {
     recreation_fee_code: '',

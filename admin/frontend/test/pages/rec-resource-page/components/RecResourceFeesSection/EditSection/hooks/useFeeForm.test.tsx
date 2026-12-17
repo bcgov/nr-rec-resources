@@ -745,6 +745,7 @@ describe('useFeeForm', () => {
       });
 
       expect(mockNavigate).toHaveBeenCalledWith({
+        replace: true,
         to: '/rec-resource/$id/fees',
         params: { id: 'REC123' },
       });

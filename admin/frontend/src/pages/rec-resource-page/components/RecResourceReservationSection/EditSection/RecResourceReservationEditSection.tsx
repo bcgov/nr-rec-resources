@@ -58,6 +58,7 @@ export const RecResourceReservationEditSection = () => {
         <h2 className="mb-0">Edit reservations</h2>
         <Stack direction="horizontal" gap={2}>
           <Link
+            replace
             to={ROUTE_PATHS.REC_RESOURCE_RESERVATION.replace(
               '$id',
               recResourceId,

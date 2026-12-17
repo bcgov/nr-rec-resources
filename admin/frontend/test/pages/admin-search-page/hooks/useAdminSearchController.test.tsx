@@ -436,7 +436,7 @@ describe('useAdminSearchController', () => {
 
     expect(mockNavigate).toHaveBeenCalledWith({
       to: '/',
-      search: {},
+      search: { noDefaultStatus: true },
       resetScroll: false,
     });
   });
@@ -551,9 +551,10 @@ describe('useAdminSearchController', () => {
       isLoading: false,
     });
 
-    const { result } = renderHook(
-      () => useAdminSearchController(DEFAULT_ADMIN_SEARCH_STATE),
+    const { result, rerender } = renderHook(
+      ({ search }) => useAdminSearchController(search),
       {
+        initialProps: { search: DEFAULT_ADMIN_SEARCH_STATE },
         wrapper: createWrapper(),
       },
     );
@@ -577,9 +578,19 @@ describe('useAdminSearchController', () => {
         ?.onClear();
     });
 
+    // suppression lives in the URL now, so it survives leaving and coming back
+    expect(mockNavigate).toHaveBeenCalledWith({
+      to: '/',
+      search: { noDefaultStatus: true },
+      resetScroll: false,
+    });
+
+    rerender({
+      search: { ...DEFAULT_ADMIN_SEARCH_STATE, noDefaultStatus: true },
+    });
+
     expect(result.current.effectiveRecStatusSelection).toEqual([]);
     expect(result.current.hasAppliedState).toBe(false);
-    expect(mockNavigate).not.toHaveBeenCalled();
   });
 
   it('uses recStatus option labels and suppresses the default when the last explicit recStatus is cleared', () => {
@@ -626,16 +637,20 @@ describe('useAdminSearchController', () => {
 
     expect(mockNavigate).toHaveBeenCalledWith({
       to: '/',
-      search: {},
+      search: { noDefaultStatus: true },
       resetScroll: false,
     });
 
-    rerender({ search: DEFAULT_ADMIN_SEARCH_STATE });
+    const suppressedSearch = {
+      ...DEFAULT_ADMIN_SEARCH_STATE,
+      noDefaultStatus: true,
+    };
+    rerender({ search: suppressedSearch });
 
     expect(result.current.effectiveRecStatusSelection).toEqual([]);
     expect(result.current.hasAppliedState).toBe(false);
     expect(mockUseGetRecreationResourceSearch).toHaveBeenLastCalledWith(
-      DEFAULT_ADMIN_SEARCH_STATE,
+      suppressedSearch,
     );
   });
 

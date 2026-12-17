@@ -66,6 +66,10 @@ function getSearchFilterTokenList(value: unknown): string[] {
   return [];
 }
 
+function getFlagValue(value: unknown): boolean {
+  return value === true || getStringValue(value) === 'true';
+}
+
 function getOptionalToken(value: unknown): string | undefined {
   return getStringValue(value);
 }
@@ -128,6 +132,7 @@ export function validateAdminSearch(
     ),
     publicAccessStatus: getSearchFilterTokenList(search.publicAccessStatus),
     recStatus: getSearchFilterTokenList(search.recStatus),
+    noDefaultStatus: getFlagValue(search.noDefaultStatus),
   });
 }
 
@@ -155,6 +160,7 @@ export function resolveAdminSearchRouteState(
     visibleOnWebsite: search.visibleOnWebsite,
     publicAccessStatus: searchFilterTokenList(search.publicAccessStatus),
     recStatus: searchFilterTokenList(search.recStatus),
+    noDefaultStatus: search.noDefaultStatus === true,
   };
 }
 

@@ -42,6 +42,7 @@ export const RecResourceNotesContent = ({
                   nothing to edit */}
               {notes.some((note) => note.is_editable) ? (
                 <Link
+                  replace
                   to={ROUTE_PATHS.REC_RESOURCE_NOTES_EDIT.replace(
                     '$id',
                     recResourceId,

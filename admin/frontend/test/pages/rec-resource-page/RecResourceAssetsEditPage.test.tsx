@@ -356,6 +356,7 @@ describe('RecResourceAssetsEditPage', () => {
     await user.click(screen.getByRole('button', { name: 'edit-group-100' }));
 
     expect(mockNavigate).toHaveBeenCalledWith({
+      replace: true,
       to: ROUTE_PATHS.REC_RESOURCE_ASSETS_EDIT,
       params: { id: 'REC123' },
       search: { editGroup: '100' },
@@ -404,6 +405,7 @@ describe('RecResourceAssetsEditPage', () => {
         dto: { estimated_repair_cost: 45 },
       });
       expect(mockNavigate).toHaveBeenCalledWith({
+        replace: true,
         to: ROUTE_PATHS.REC_RESOURCE_ASSETS,
         params: { id: 'REC123' },
       });
@@ -549,6 +551,7 @@ describe('RecResourceAssetsEditPage', () => {
         assetId: 10,
       });
       expect(mockNavigate).toHaveBeenCalledWith({
+        replace: true,
         to: ROUTE_PATHS.REC_RESOURCE_ASSETS,
         params: { id: 'REC123' },
       });
@@ -627,6 +630,7 @@ describe('RecResourceAssetsEditPage', () => {
         assetId: 10,
       });
       expect(mockNavigate).toHaveBeenCalledWith({
+        replace: true,
         to: ROUTE_PATHS.REC_RESOURCE_ASSETS,
         params: { id: 'REC123' },
       });
@@ -664,6 +668,7 @@ describe('RecResourceAssetsEditPage', () => {
           },
         });
         expect(mockNavigate).toHaveBeenCalledWith({
+          replace: true,
           to: ROUTE_PATHS.REC_RESOURCE_ASSETS,
           params: { id: 'REC123' },
         });
@@ -826,6 +831,7 @@ describe('RecResourceAssetsEditPage', () => {
 
       expect(mockAllowNavigation).toHaveBeenCalled();
       expect(mockNavigate).toHaveBeenCalledWith({
+        replace: true,
         to: ROUTE_PATHS.REC_RESOURCE_ASSETS,
         params: { id: 'REC123' },
       });

@@ -78,6 +78,7 @@ describe('RecResourceFeesAddSection', () => {
     screen.getByRole('button', { name: 'close' }).click();
 
     expect(navigateMock).toHaveBeenCalledWith({
+      replace: true,
       to: '/rec-resource/$id/fees',
       params: { id: 'REC123' },
     });

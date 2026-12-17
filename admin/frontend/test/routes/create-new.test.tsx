@@ -36,6 +36,7 @@ describe('Create New Route', () => {
       {
         label: 'Home',
         href: '/',
+        search: {},
       },
       {
         label: 'Create new',

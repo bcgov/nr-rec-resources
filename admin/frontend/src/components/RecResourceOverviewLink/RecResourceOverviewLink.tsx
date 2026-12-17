@@ -8,6 +8,7 @@ export const RecResourceOverviewLink: FC<{
 }> = ({ rec_resource_id, children }) => {
   return (
     <Link
+      replace
       to={ROUTE_PATHS.REC_RESOURCE_OVERVIEW}
       params={{ id: rec_resource_id }}
     >

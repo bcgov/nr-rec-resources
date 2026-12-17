@@ -1,3 +1,4 @@
+import { useRecResourceNavigate } from '@/pages/rec-resource-page/hooks/useRecResourceNavigate';
 import { CustomButton } from '@/components';
 import {
   REC_RESOURCE_PAGE_NAV_SECTIONS,
@@ -5,7 +6,6 @@ import {
 } from '@/pages/rec-resource-page';
 import { faBars } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { useNavigate } from '@tanstack/react-router';
 import { Dropdown, Nav } from 'react-bootstrap';
 import './RecResourceVerticalNav.scss';
 
@@ -18,7 +18,7 @@ export const RecResourceVerticalNav = ({
   activeTab,
   resourceId,
 }: RecResourceVerticalNavProps) => {
-  const navigate = useNavigate();
+  const navigate = useRecResourceNavigate();
   const navSections = Object.entries(REC_RESOURCE_PAGE_NAV_SECTIONS);
 
   const handleNavSelect = (eventKey: string | null) => {

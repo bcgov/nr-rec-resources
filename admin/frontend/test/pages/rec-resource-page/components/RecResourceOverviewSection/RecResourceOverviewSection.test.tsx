@@ -422,6 +422,7 @@ describe('RecResourceOverviewSection', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
 
     expect(mockNavigate).toHaveBeenCalledWith({
+      replace: true,
       to: ROUTE_PATHS.REC_RESOURCE_OVERVIEW_EDIT.replace(
         '$id',
         recResource.rec_resource_id,
@@ -467,6 +468,7 @@ describe('RecResourceOverviewSection', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Unarchive' }));
 
     expect(mockNavigate).toHaveBeenCalledWith({
+      replace: true,
       to: ROUTE_PATHS.REC_RESOURCE_GEOSPATIAL.replace(
         '$id',
         recResource.rec_resource_id,

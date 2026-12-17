@@ -1,6 +1,6 @@
+import { useRecResourceNavigate } from '@/pages/rec-resource-page/hooks/useRecResourceNavigate';
 import { useState } from 'react';
 import { Button, Stack } from 'react-bootstrap';
-import { useNavigate } from '@tanstack/react-router';
 import { ROUTE_PATHS } from '@/constants/routes';
 import { DeleteConfirmationModal } from '@/components/delete-confirmation-modal/DeleteConfirmationModal';
 import { useDeleteNote } from '@/services/hooks/recreation-resource-admin/useDeleteNote';
@@ -22,7 +22,7 @@ export const RecResourceNotesEditContent = ({
   recResourceId,
   isArchived,
 }: RecResourceNotesEditContentProps) => {
-  const navigate = useNavigate();
+  const navigate = useRecResourceNavigate();
   const [notePendingRemoval, setNotePendingRemoval] =
     useState<RecreationNoteDto | null>(null);
   const [noteBeingEdited, setNoteBeingEdited] =

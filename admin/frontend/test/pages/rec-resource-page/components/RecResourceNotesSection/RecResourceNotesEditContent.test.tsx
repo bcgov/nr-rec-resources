@@ -108,6 +108,7 @@ describe('RecResourceNotesEditContent', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Done' }));
 
     expect(mockNavigate).toHaveBeenCalledWith({
+      replace: true,
       to: '/rec-resource/REC0019/notes',
     });
   });

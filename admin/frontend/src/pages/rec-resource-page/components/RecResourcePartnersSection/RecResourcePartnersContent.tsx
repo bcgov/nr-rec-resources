@@ -35,6 +35,7 @@ export const RecResourcePartnersContent = ({
                 Add new
               </CustomButton>
               <Link
+                replace
                 to={ROUTE_PATHS.REC_RESOURCE_PARTNERS_EDIT.replace(
                   '$id',
                   recResourceId,

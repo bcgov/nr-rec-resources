@@ -83,6 +83,7 @@ describe('useEditReservationForm', () => {
     });
     expect(mockAddSuccessNotification).toHaveBeenCalled();
     expect(mockNavigate).toHaveBeenCalledWith({
+      replace: true,
       to: ROUTE_PATHS.REC_RESOURCE_RESERVATION,
       params: { id: 'REC123' },
     });

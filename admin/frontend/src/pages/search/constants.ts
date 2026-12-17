@@ -39,6 +39,7 @@ export const DEFAULT_ADMIN_SEARCH_STATE: AdminSearchRouteState = {
   visibleOnWebsite: undefined,
   publicAccessStatus: [],
   recStatus: [],
+  noDefaultStatus: false,
 };
 
 export const ADMIN_SEARCH_PAGE_SIZE_OPTIONS = [25, 50, 100] as const;
@@ -143,6 +144,7 @@ export const ADMIN_SEARCH_STORAGE_KEYS = {
   columnVisibility: 'admin-search-visible-columns',
   filterPanelOpen: 'admin-search-filter-panel-open',
   draftQuery: 'admin-search-draft-query',
+  lastSearch: 'admin-search-last-search',
 } as const;
 
 export const DEFAULT_VISIBLE_ADMIN_SEARCH_COLUMNS: AdminSearchColumnId[] = [

@@ -99,6 +99,7 @@ export function GeospatialFieldsCard({
         {isSuperAdmin ? (
           <EditableGuard isArchived={isArchived}>
             <Link
+              replace
               to={ROUTE_PATHS.REC_RESOURCE_GEOSPATIAL_EDIT.replace(
                 '$id',
                 recResourceId,

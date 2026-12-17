@@ -1,3 +1,4 @@
+import { useRecResourceNavigate } from '@/pages/rec-resource-page/hooks/useRecResourceNavigate';
 import { ROUTE_PATHS } from '@/constants/routes';
 import { HelpIcon } from '@/components';
 import { InfoBanner } from '@/pages/rec-resource-page/components/shared/InfoBanner';
@@ -21,12 +22,7 @@ import {
 import { useActivitiesOptions } from '@/pages/rec-resource-page/components/RecResourceActivitiesSection/EditSection/hooks/useActivitiesOptions';
 import { useAdaptiveActivitiesOptions } from '@/pages/rec-resource-page/components/RecResourceActivitiesSection/EditSection/hooks/useAdaptiveActivitiesOptions';
 import { useEditActivitiesForm } from '@/pages/rec-resource-page/components/RecResourceActivitiesSection/EditSection/hooks/useEditActivitiesForm';
-import {
-  Link,
-  useLoaderData,
-  useNavigate,
-  useParams,
-} from '@tanstack/react-router';
+import { Link, useLoaderData, useParams } from '@tanstack/react-router';
 import { Button, Col, Form, Row, Stack } from 'react-bootstrap';
 
 export const RecResourceActivitiesFeaturesEditPage = () => {
@@ -34,7 +30,7 @@ export const RecResourceActivitiesFeaturesEditPage = () => {
     from: '/rec-resource/$id/activities-and-features/edit',
   });
   const { id: rec_resource_id } = useParams({ from: '/rec-resource/$id' });
-  const navigate = useNavigate();
+  const navigate = useRecResourceNavigate();
 
   const { options: activityOptions, isLoading: activityOptionsLoading } =
     useActivitiesOptions();
@@ -115,6 +111,7 @@ export const RecResourceActivitiesFeaturesEditPage = () => {
             </div>
             <Stack direction="horizontal" gap={2}>
               <Link
+                replace
                 to={ROUTE_PATHS.REC_RESOURCE_ACTIVITIES_FEATURES}
                 params={{ id: rec_resource_id }}
                 className="btn btn-outline-primary"

@@ -109,6 +109,7 @@ export const RecResourceFeesTable = ({
         return (
           <div className="d-flex align-items-center gap-3">
             <Link
+              replace
               to={ROUTE_PATHS.REC_RESOURCE_FEE_EDIT}
               params={{ id: recResourceId, feeId: String(fee.fee_id) }}
               className="p-0 align-middle bc-color-blue-dk"
