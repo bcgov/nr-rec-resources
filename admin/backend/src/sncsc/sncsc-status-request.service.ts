@@ -1,5 +1,9 @@
 import { AppConfigService } from '@/app-config/app-config.service';
 import {
+  ExternalIntegration,
+  trackedFetch,
+} from '@shared/api/external-call/external-call.tracker';
+import {
   BadGatewayException,
   Injectable,
   InternalServerErrorException,
@@ -14,6 +18,27 @@ type SncscTokenAttempt = {
   useBasicAuthHeader: boolean;
   includeScope: boolean;
 };
+
+// The ids SNCSC support asks for, plus a feature count instead of the geometry
+function summarizeStatusRequestPayload(
+  payload: Record<string, unknown>,
+): Record<string, unknown> {
+  const featureRequests = payload.featureRequests as
+    | { elements?: unknown[] }
+    | undefined;
+
+  return {
+    applicationGUID: payload.applicationGUID,
+    externalSubmissionID: payload.externalSubmissionID,
+    tenureId: payload.tenureId,
+    statusRequestTypeCode: payload.statusRequestTypeCode,
+    orgUnitCode: payload.orgUnitCode,
+    purposeCode: payload.purposeCode,
+    featureCount: Array.isArray(featureRequests?.elements)
+      ? featureRequests.elements.length
+      : 0,
+  };
+}
 
 @Injectable()
 export class SncscStatusRequestService {
@@ -93,20 +118,33 @@ export class SncscStatusRequestService {
         ...(includeScope && { scope }),
       });
 
-      return fetch(this.tokenUrl, {
-        method: 'POST',
-        headers: {
-          ...(useBasicAuthHeader && { Authorization: basicAuthHeader }),
-          'Content-Type': 'application/x-www-form-urlencoded',
+      return trackedFetch(
+        this.tokenUrl,
+        {
+          method: 'POST',
+          headers: {
+            ...(useBasicAuthHeader && { Authorization: basicAuthHeader }),
+            'Content-Type': 'application/x-www-form-urlencoded',
+          },
+          body: useBasicAuthHeader
+            ? params
+            : new URLSearchParams({
+                ...Object.fromEntries(params.entries()),
+                client_id: clientId,
+                client_secret: clientSecret,
+              }),
         },
-        body: useBasicAuthHeader
-          ? params
-          : new URLSearchParams({
-              ...Object.fromEntries(params.entries()),
-              client_id: clientId,
-              client_secret: clientSecret,
-            }),
-      });
+        {
+          integration: ExternalIntegration.SNCSC,
+          operation: 'getOauthToken',
+          // each attempt is logged, so this shows which auth style failed
+          context: {
+            scope,
+            authStyle: useBasicAuthHeader ? 'basicHeader' : 'formBody',
+            includeScope,
+          },
+        },
+      );
     };
 
     const tokenRequestAttempts: SncscTokenAttempt[] = [
@@ -174,13 +212,20 @@ export class SncscStatusRequestService {
     const token = await this.getDmAccessToken();
     const url = `${adjudicationReportDocumentUri.replace(/\/+$/, '')}/content`;
 
-    const response = await fetch(url, {
-      method: 'GET',
-      headers: {
-        Authorization: `Bearer ${token}`,
-        Accept: 'application/pdf, application/octet-stream',
+    const response = await trackedFetch(
+      url,
+      {
+        method: 'GET',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          Accept: 'application/pdf, application/octet-stream',
+        },
       },
-    });
+      {
+        integration: ExternalIntegration.SNCSC,
+        operation: 'fetchAdjudicationReport',
+      },
+    );
 
     if (!response.ok) {
       const responseText = await response.text();
@@ -204,28 +249,22 @@ export class SncscStatusRequestService {
   ): Promise<string | null> {
     const token = await this.getAccessToken();
 
-    // Helpful request-boundary log for troubleshooting SNCSC payload issues.
-    console.log(
-      'SNCSC createStatusRequest outbound payload:',
-      JSON.stringify(
-        {
-          method: 'POST',
-          url: this.statusRequestUrl,
-          payload,
+    const response = await trackedFetch(
+      this.statusRequestUrl,
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
         },
-        null,
-        2,
-      ),
-    );
-
-    const response = await fetch(this.statusRequestUrl, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${token}`,
-        'Content-Type': 'application/json',
+        body: JSON.stringify(payload),
       },
-      body: JSON.stringify(payload),
-    });
+      {
+        integration: ExternalIntegration.SNCSC,
+        operation: 'createStatusRequest',
+        context: summarizeStatusRequestPayload(payload),
+      },
+    );
 
     if (!response.ok) {
       const responseText = await response.text();
