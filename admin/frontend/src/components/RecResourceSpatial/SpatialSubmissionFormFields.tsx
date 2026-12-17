@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import type { ChangeEvent, Dispatch, SetStateAction } from 'react';
 import { Button, Col, Form, Spinner } from 'react-bootstrap';
 import { FEATURE_TYPE_OPTIONS } from './SpatialSubmissionSection.constants';
@@ -115,6 +116,43 @@ export const SpatialSubmissionFormFields = ({
   const ungroupedOptions = recreationTypeOptions.filter(
     (option) => !option.id || !groupedOptionLookup.has(option.id),
   );
+  const polygonOptionIds = new Set(
+    polygonOptions.map((option) => option.id).filter(Boolean) as string[],
+  );
+  const linearOptionIds = new Set(
+    linearOptions.map((option) => option.id).filter(Boolean) as string[],
+  );
+
+  const resolveFeatureTypeForRecreationType = (recreationTypeId: string) => {
+    if (!recreationTypeId) {
+      return '';
+    }
+    if (polygonOptionIds.has(recreationTypeId)) {
+      return 'Polygon';
+    }
+    if (linearOptionIds.has(recreationTypeId)) {
+      return 'LineString';
+    }
+    return null;
+  };
+
+  useEffect(() => {
+    if (values.featureType || !values.recreationType) {
+      return;
+    }
+
+    const nextFeatureType = resolveFeatureTypeForRecreationType(
+      values.recreationType,
+    );
+    if (!nextFeatureType) {
+      return;
+    }
+
+    setValues((prev) => ({
+      ...prev,
+      featureType: nextFeatureType,
+    }));
+  }, [setValues, values.featureType, values.recreationType]);
   const selectedGroupName =
     selectedFiles[0]?.name.replace(/\.[^.]+$/, '') ?? 'Selected files';
   const formatFileSize = (sizeInBytes: number) => {
@@ -165,12 +203,18 @@ export const SpatialSubmissionFormFields = ({
             required
             isInvalid={hasMissingField('recreationType')}
             value={values.recreationType}
-            onChange={(e) =>
+            onChange={(e) => {
+              const nextRecreationType = e.target.value;
+              const nextFeatureType =
+                resolveFeatureTypeForRecreationType(nextRecreationType);
+
               setValues((prev) => ({
                 ...prev,
-                recreationType: e.target.value,
-              }))
-            }
+                recreationType: nextRecreationType,
+                featureType:
+                  nextFeatureType === null ? prev.featureType : nextFeatureType,
+              }));
+            }}
           >
             <option value="">
               {recreationTypeOptions.length

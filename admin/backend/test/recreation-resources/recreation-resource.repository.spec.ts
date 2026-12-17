@@ -980,6 +980,43 @@ describe('RecreationResourceRepository', () => {
     );
   });
 
+  describe('hasActiveSncscRequestForRecResourceId', () => {
+    it.each([
+      { rows: [{ exists: true }], expected: true },
+      { rows: [{ exists: false }], expected: false },
+      { rows: [], expected: false },
+    ])('returns $expected for $rows', async ({ rows, expected }) => {
+      prisma.$queryRaw.mockResolvedValueOnce(rows);
+
+      await expect(
+        repo.hasActiveSncscRequestForRecResourceId('REC000123'),
+      ).resolves.toBe(expected);
+
+      expect(prisma.$queryRaw).toHaveBeenCalledTimes(1);
+      const query = prisma.$queryRaw.mock.calls[0]?.[0] as Prisma.Sql;
+      const normalizedSql = query.sql.replace(/\s+/g, ' ').trim();
+      expect(normalizedSql).toContain('SELECT EXISTS');
+      expect(normalizedSql).toContain(
+        'FROM rst.recreation_spatial_submission rss',
+      );
+      expect(normalizedSql).toContain('rss.tenure_id = ?');
+      expect(normalizedSql).toContain('rss.status IS NOT NULL');
+      expect(normalizedSql).toContain(
+        "rss.status NOT IN ('APP', 'REJ', 'FAI')",
+      );
+      expect(query.values).toEqual(['REC000123']);
+    });
+
+    it('propagates database errors instead of permitting an archive', async () => {
+      const error = new Error('Database unavailable');
+      prisma.$queryRaw.mockRejectedValueOnce(error);
+
+      await expect(
+        repo.hasActiveSncscRequestForRecResourceId('REC000123'),
+      ).rejects.toBe(error);
+    });
+  });
+
   describe('findPendingMapFeatureRequests', () => {
     it('should return pending map feature request rows with numeric feature_count', async () => {
       prisma.$queryRaw.mockResolvedValue([

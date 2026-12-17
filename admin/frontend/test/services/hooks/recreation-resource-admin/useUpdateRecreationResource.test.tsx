@@ -1,7 +1,11 @@
 import { mapRecreationResourceDetail } from '@/services/hooks/recreation-resource-admin/helpers';
 import { useRecreationResourceAdminApiClient } from '@/services/hooks/recreation-resource-admin/useRecreationResourceAdminApiClient';
 import { useUpdateRecreationResource } from '@/services/hooks/recreation-resource-admin/useUpdateRecreationResource';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+  QueryClient,
+  QueryClientProvider,
+  useQuery,
+} from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RECREATION_RESOURCE_QUERY_KEYS } from '@/services/hooks/recreation-resource-admin/queryKeys';
@@ -156,6 +160,56 @@ describe('useUpdateRecreationResource', () => {
     );
 
     expect(cachedData).toEqual(mockMappedResponse);
+  });
+
+  it('refreshes the active summary after restoring an archived resource', async () => {
+    mockApi.updateRecreationResourceById.mockResolvedValue(mockApiResponse);
+    const fetchSummary = vi.fn().mockResolvedValue({ rec_status_code: 'HI' });
+    const summaryKey = RECREATION_RESOURCE_QUERY_KEYS.summary('123');
+    queryClient.setQueryData(summaryKey, { rec_status_code: 'AR' });
+
+    const { result } = renderHook(
+      () => ({
+        summary: useQuery({
+          queryKey: summaryKey,
+          queryFn: fetchSummary,
+          staleTime: Infinity,
+        }),
+        update: useUpdateRecreationResource(),
+      }),
+      { wrapper },
+    );
+
+    expect(result.current.summary.data?.rec_status_code).toBe('AR');
+    await act(async () => {
+      await result.current.update.mutateAsync({
+        recResourceId: '123',
+        updateRecreationResourceDto: { rec_status_code: 'HI' } as any,
+      });
+    });
+
+    expect(fetchSummary).toHaveBeenCalledOnce();
+    expect(queryClient.getQueryData(summaryKey)).toEqual({
+      rec_status_code: 'HI',
+    });
+    await waitFor(() => {
+      expect(result.current.summary.data?.rec_status_code).toBe('HI');
+    });
+  });
+
+  it('does not refresh the summary when an update fails', async () => {
+    mockApi.updateRecreationResourceById.mockRejectedValue(new Error('Failed'));
+    const invalidateSpy = vi.spyOn(queryClient, 'invalidateQueries');
+    const { result } = renderHook(() => useUpdateRecreationResource(), {
+      wrapper,
+    });
+
+    await act(async () => {
+      await expect(
+        result.current.mutateAsync(mockUpdateRequest),
+      ).rejects.toThrow('Failed');
+    });
+    expect(invalidateSpy).not.toHaveBeenCalled();
   });
 
   it('should have correct initial state', () => {

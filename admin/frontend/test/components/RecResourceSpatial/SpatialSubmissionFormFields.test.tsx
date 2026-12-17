@@ -1,5 +1,5 @@
-import { render, screen, fireEvent } from '@testing-library/react';
-import { describe, it, expect, vi } from 'vitest';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { beforeEach, describe, it, expect, vi } from 'vitest';
 import { DEFAULT_WIZARD_VALUES } from '@/components/RecResourceSpatial/SpatialSubmissionSection.constants';
 import { SpatialSubmissionFormFields } from '@/components/RecResourceSpatial/SpatialSubmissionFormFields';
 import { WizardValues } from '@/components/RecResourceSpatial/SpatialSubmissionSection.types';
@@ -32,6 +32,11 @@ describe('SpatialSubmissionFormFields', () => {
     onSpatialFilesChange: mockOnSpatialFilesChange,
     onValidateSpatialFile: mockOnValidateSpatialFile,
   };
+
+  beforeEach(() => {
+    vi.resetAllMocks();
+    mockHasMissingField.mockReturnValue(false);
+  });
 
   it('renders all form fields', () => {
     render(<SpatialSubmissionFormFields {...defaultProps} />);
@@ -134,6 +139,186 @@ describe('SpatialSubmissionFormFields', () => {
     fireEvent.change(select, { target: { value: 'RTE' } });
 
     expect(mockSetValues).toHaveBeenCalled();
+  });
+
+  it('auto-populates feature type to Polygon when a polygon recreation type is selected', () => {
+    render(
+      <SpatialSubmissionFormFields
+        {...defaultProps}
+        recreationTypeOptions={[
+          { id: 'SITE', label: 'Recreation Site' },
+          { id: 'TRAIL', label: 'Recreation trail established' },
+        ]}
+      />,
+    );
+
+    fireEvent.change(screen.getByLabelText('Recreation type'), {
+      target: { value: 'SITE' },
+    });
+
+    const updater = mockSetValues.mock.calls.at(-1)?.[0] as (
+      values: WizardValues,
+    ) => WizardValues;
+    const result = updater(DEFAULT_WIZARD_VALUES);
+
+    expect(result.recreationType).toBe('SITE');
+    expect(result.featureType).toBe('Polygon');
+  });
+
+  it('preserves current feature type for ungrouped recreation types', () => {
+    render(
+      <SpatialSubmissionFormFields
+        {...defaultProps}
+        recreationTypeOptions={[
+          { id: 'OTHER', label: 'Other type' },
+          { id: 'TRAIL', label: 'Recreation trail established' },
+        ]}
+      />,
+    );
+
+    fireEvent.change(screen.getByLabelText('Recreation type'), {
+      target: { value: 'OTHER' },
+    });
+
+    const updater = mockSetValues.mock.calls.at(-1)?.[0] as (
+      values: WizardValues,
+    ) => WizardValues;
+    const result = updater({
+      ...DEFAULT_WIZARD_VALUES,
+      featureType: 'LineString',
+    });
+
+    expect(result.recreationType).toBe('OTHER');
+    expect(result.featureType).toBe('LineString');
+  });
+
+  it('auto-populates feature type on initial render when recreation type is preset', async () => {
+    render(
+      <SpatialSubmissionFormFields
+        {...defaultProps}
+        values={{
+          ...DEFAULT_WIZARD_VALUES,
+          recreationType: 'SITE',
+        }}
+        recreationTypeOptions={[
+          { id: 'SITE', label: 'Recreation Site' },
+          { id: 'TRAIL', label: 'Recreation trail established' },
+        ]}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(mockSetValues).toHaveBeenCalled();
+    });
+
+    const updater = mockSetValues.mock.calls.at(-1)?.[0] as (
+      values: WizardValues,
+    ) => WizardValues;
+    const result = updater({
+      ...DEFAULT_WIZARD_VALUES,
+      recreationType: 'SITE',
+    });
+
+    expect(result.featureType).toBe('Polygon');
+  });
+
+  it.each([
+    { selection: 'TRAIL', expected: 'LineString' },
+    { selection: '', expected: '' },
+  ])(
+    'sets feature type to $expected when selecting $selection',
+    ({ selection, expected }) => {
+      const values = {
+        ...DEFAULT_WIZARD_VALUES,
+        recreationType: 'SITE',
+        featureType: 'Polygon',
+      };
+      render(
+        <SpatialSubmissionFormFields
+          {...defaultProps}
+          values={values}
+          recreationTypeOptions={[
+            { id: 'SITE', label: 'Recreation Site' },
+            { id: 'TRAIL', label: '  RECREATION TRAIL ESTABLISHED  ' },
+          ]}
+        />,
+      );
+
+      fireEvent.change(screen.getByLabelText('Recreation type'), {
+        target: { value: selection },
+      });
+
+      expect(mockSetValues).toHaveBeenCalledTimes(1);
+      const updater = mockSetValues.mock.calls[0][0] as (
+        previous: WizardValues,
+      ) => WizardValues;
+      expect(updater(values)).toEqual({
+        ...values,
+        recreationType: selection,
+        featureType: expected,
+      });
+    },
+  );
+
+  it('infers a linear feature type for a preset trail', () => {
+    const values = { ...DEFAULT_WIZARD_VALUES, recreationType: 'TRAIL' };
+    render(
+      <SpatialSubmissionFormFields
+        {...defaultProps}
+        values={values}
+        recreationTypeOptions={[
+          { id: 'TRAIL', label: 'Rec trail established' },
+        ]}
+      />,
+    );
+
+    expect(mockSetValues).toHaveBeenCalledTimes(1);
+    const updater = mockSetValues.mock.calls[0][0] as (
+      previous: WizardValues,
+    ) => WizardValues;
+    expect(updater(values)).toEqual({ ...values, featureType: 'LineString' });
+  });
+
+  it.each([
+    { recreationType: 'OTHER', featureType: '' },
+    { recreationType: 'SITE', featureType: 'LineString' },
+    { recreationType: '', featureType: '' },
+  ])(
+    'does not infer a feature type for $recreationType with $featureType',
+    (preset) => {
+      render(
+        <SpatialSubmissionFormFields
+          {...defaultProps}
+          values={{ ...DEFAULT_WIZARD_VALUES, ...preset }}
+          recreationTypeOptions={[
+            { id: 'SITE', label: 'Recreation Site' },
+            { id: 'OTHER', label: 'Other type' },
+          ]}
+        />,
+      );
+
+      expect(mockSetValues).not.toHaveBeenCalled();
+    },
+  );
+
+  it('suppresses missing district validation in edit mode only', () => {
+    mockHasMissingField.mockReturnValue(true);
+    render(<SpatialSubmissionFormFields {...defaultProps} editMode />);
+
+    expect(screen.getByLabelText('Natural resource district')).not.toHaveClass(
+      'is-invalid',
+    );
+    expect(screen.getByLabelText('Recreation district')).not.toHaveClass(
+      'is-invalid',
+    );
+    for (const label of [
+      'Recreation type',
+      'Feature type',
+      'Submitter name',
+      'Email address',
+    ]) {
+      expect(screen.getByLabelText(label)).toHaveClass('is-invalid');
+    }
   });
 
   it('displays feature type options', () => {
