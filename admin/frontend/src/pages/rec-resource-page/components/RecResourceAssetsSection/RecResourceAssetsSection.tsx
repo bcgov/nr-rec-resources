@@ -1,5 +1,6 @@
+import { useRecResourceNavigate } from '@/pages/rec-resource-page/hooks/useRecResourceNavigate';
 import { useEffect, useState } from 'react';
-import { useNavigate, useParams } from '@tanstack/react-router';
+import { useParams } from '@tanstack/react-router';
 import {
   Dropdown,
   Spinner,
@@ -64,7 +65,7 @@ type AssetGroupMode = 'type' | 'campsite';
 
 export function RecResourceAssetsSection() {
   const { id: recResourceId } = useParams({ from: '/rec-resource/$id' });
-  const navigate = useNavigate();
+  const navigate = useRecResourceNavigate();
   const { canEdit } = useAuthorizations();
   const [groupMode, setGroupMode] = useState<AssetGroupMode>('type');
   const [isAddRepairModalOpen, setIsAddRepairModalOpen] = useState(false);

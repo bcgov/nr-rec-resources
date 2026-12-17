@@ -6,6 +6,8 @@ import {
   normalizeVisibleAdminSearchColumns,
   type AdminSearchColumnId,
 } from '@/pages/search/searchDefinitions';
+import { validateAdminSearch } from '@/pages/search/utils/searchSchema';
+import type { SerializedAdminSearchRouteState } from '@/pages/search/utils/urlState';
 
 // Utils to read and save session storage for the Search page
 
@@ -57,4 +59,30 @@ export function readAdminSearchDraftQuery() {
 export function writeAdminSearchDraftQuery(query: string) {
   const storage = getSessionStorage();
   storage?.setItem(ADMIN_SEARCH_STORAGE_KEYS.draftQuery, query);
+}
+
+// Last applied search, so Search/Home links can bring staff back to it
+export function readAdminSearchLastSearch(): SerializedAdminSearchRouteState {
+  const storage = getSessionStorage();
+  const rawValue = storage?.getItem(ADMIN_SEARCH_STORAGE_KEYS.lastSearch);
+
+  if (!rawValue) {
+    return {};
+  }
+
+  try {
+    return validateAdminSearch(JSON.parse(rawValue));
+  } catch {
+    return {};
+  }
+}
+
+export function writeAdminSearchLastSearch(
+  search: SerializedAdminSearchRouteState,
+) {
+  const storage = getSessionStorage();
+  storage?.setItem(
+    ADMIN_SEARCH_STORAGE_KEYS.lastSearch,
+    JSON.stringify(search),
+  );
 }

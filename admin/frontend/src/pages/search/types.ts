@@ -24,6 +24,8 @@ export interface AdminSearchRouteState extends AdminSearchFilters {
   sort: AdminSearchSort;
   page: number;
   page_size: number;
+  // true once staff clear the default "Issued" file status, so it isn't re-applied
+  noDefaultStatus: boolean;
 }
 
 export interface AdminAppliedFilterChip {

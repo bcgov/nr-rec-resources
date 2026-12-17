@@ -1,5 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { BreadcrumbItem } from '@shared/components/breadcrumbs';
+import { homeBreadcrumb } from '@/utils/breadcrumbs';
 import { CreateNewPage } from '@/pages/create-new-page/CreateNewPage';
 import { RoleRouteGuard } from '@/components/auth';
 import { ROLES } from '@/hooks/useAuthorizations';
@@ -9,10 +10,7 @@ export const Route = createFileRoute('/create-new')({
   component: CreateNewRoute,
   beforeLoad: () => ({
     breadcrumb: (): BreadcrumbItem[] => [
-      {
-        label: 'Home',
-        href: '/',
-      },
+      homeBreadcrumb(),
       {
         label: 'Create new',
         href: '/create-new',

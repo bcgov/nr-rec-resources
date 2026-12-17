@@ -1,8 +1,8 @@
+import { useRecResourceNavigate } from '@/pages/rec-resource-page/hooks/useRecResourceNavigate';
 import { useMemo, useState } from 'react';
 import { faExclamationTriangle } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { Button, Form, Spinner, Stack } from 'react-bootstrap';
-import { useNavigate } from '@tanstack/react-router';
 import { ROUTE_PATHS } from '@/constants/routes';
 import { DeleteConfirmationModal } from '@/components/delete-confirmation-modal/DeleteConfirmationModal';
 import {
@@ -60,7 +60,7 @@ export const RecResourcePartnersEditSection = ({
   partners,
   recResourceId,
 }: RecResourcePartnersEditSectionProps) => {
-  const navigate = useNavigate();
+  const navigate = useRecResourceNavigate();
   const [drafts, setDrafts] = useState<DraftsById>(() =>
     Object.fromEntries(
       partners.map((partner) => [

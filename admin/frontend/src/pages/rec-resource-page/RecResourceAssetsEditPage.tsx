@@ -1,5 +1,6 @@
+import { useRecResourceNavigate } from '@/pages/rec-resource-page/hooks/useRecResourceNavigate';
 import { useState } from 'react';
-import { useNavigate, useParams, useSearch } from '@tanstack/react-router';
+import { useParams, useSearch } from '@tanstack/react-router';
 import {
   Dropdown,
   Spinner,
@@ -61,7 +62,7 @@ import type {
 export function RecResourceAssetsEditPage() {
   const { id: recResourceId } = useParams({ from: '/rec-resource/$id' });
   const search = useSearch({ from: '/rec-resource/$id/assets/edit' });
-  const navigate = useNavigate();
+  const navigate = useRecResourceNavigate();
 
   // editGroup is the structureCode of the group currently in edit mode
   const editGroup: string | undefined = (search as Record<string, string>)

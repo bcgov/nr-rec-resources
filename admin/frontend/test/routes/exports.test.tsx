@@ -32,6 +32,7 @@ describe('Exports Route', () => {
       {
         label: 'Home',
         href: '/',
+        search: {},
       },
       {
         label: 'Data export',

@@ -1,6 +1,6 @@
+import { useRecResourceNavigate } from '@/pages/rec-resource-page/hooks/useRecResourceNavigate';
 import { useEffect, useMemo } from 'react';
 import { useForm } from 'react-hook-form';
-import { useNavigate } from '@tanstack/react-router';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { RecreationResourceGeospatialDto } from '@/services/recreation-resource-admin';
 import useUpdateRecreationResourceGeospatial from '@/services/hooks/recreation-resource-admin/useUpdateRecreationResourceGeospatial';
@@ -29,7 +29,7 @@ export const useEditGeospatialForm = (
   geospatialData?: RecreationResourceGeospatialDto,
   recResourceId?: string,
 ) => {
-  const navigate = useNavigate();
+  const navigate = useRecResourceNavigate();
   const updateGeospatial = useUpdateRecreationResourceGeospatial();
 
   type GeospatialEditUpdateDto = {

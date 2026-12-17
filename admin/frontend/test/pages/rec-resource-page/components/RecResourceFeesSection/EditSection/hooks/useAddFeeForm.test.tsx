@@ -135,6 +135,7 @@ describe('useAddFeeForm', () => {
     });
     expect(mockReset).toHaveBeenCalled();
     expect(mockNavigate).toHaveBeenCalledWith({
+      replace: true,
       to: ROUTE_PATHS.REC_RESOURCE_FEES,
       params: { id: mockRecResourceId },
     });

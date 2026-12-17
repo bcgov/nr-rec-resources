@@ -445,6 +445,7 @@ describe('RecResourcePartnersEditSection', () => {
 
       await waitFor(() =>
         expect(mockNavigate).toHaveBeenCalledWith({
+          replace: true,
           to: '/rec-resource/REC0002/partners',
         }),
       );
@@ -488,6 +489,7 @@ describe('RecResourcePartnersEditSection', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
 
       expect(mockNavigate).toHaveBeenCalledWith({
+        replace: true,
         to: '/rec-resource/REC0002/partners',
       });
       expect(mockUpdate).not.toHaveBeenCalled();

@@ -37,6 +37,7 @@ export const Sidebar = ({ className = '' }: SidebarProps) => {
             >
               <Link
                 to={link.url}
+                search={link.getSearch}
                 className={`d-flex align-items-start ${isCollapsed && 'justify-content-center'} text-decoration-none py-2 rounded hover-effect icon-container-wrapper`}
               >
                 <div className="sidebar-icon-container flex-shrink-0 mt-1">

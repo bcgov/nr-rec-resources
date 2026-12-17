@@ -1,3 +1,4 @@
+import { useRecResourceNavigate } from '@/pages/rec-resource-page/hooks/useRecResourceNavigate';
 import { ROUTE_PATHS } from '@/constants/routes';
 import { HelpIcon } from '@/components';
 import { EditableGuard } from '@/components/auth';
@@ -7,7 +8,6 @@ import {
   RISK_RATING_HELP_TEXT,
 } from '@/utils/helpText';
 import { RecreationResourceDetailUIModel } from '@/services';
-import { useNavigate } from '@tanstack/react-router';
 import { Button, Col, Row, Stack } from 'react-bootstrap';
 import { RecResourceEstablishmentOrderSection } from '../RecResourceEstablishmentOrderSection';
 import { RecResourceLocationSection } from '../RecResourceLocationSection';
@@ -26,7 +26,7 @@ type RecResourceOverviewSectionProps = {
 export const RecResourceOverviewSection = (
   props: RecResourceOverviewSectionProps,
 ) => {
-  const navigate = useNavigate();
+  const navigate = useRecResourceNavigate();
   const { recResource } = props;
   const { canEdit } = useAuthorizations();
   const isArchived = recResource.rec_status_code === 'AR';

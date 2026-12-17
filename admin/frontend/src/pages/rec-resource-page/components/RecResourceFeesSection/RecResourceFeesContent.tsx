@@ -22,6 +22,7 @@ export const RecResourceFeesContent = ({
           <EditableGuard isArchived={isArchived}>
             {recResourceId ? (
               <Link
+                replace
                 to={ROUTE_PATHS.REC_RESOURCE_FEES_ADD.replace(
                   '$id',
                   recResourceId,

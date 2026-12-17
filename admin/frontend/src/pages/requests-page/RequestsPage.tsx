@@ -1,4 +1,4 @@
-import { type ReactNode, useMemo, useState } from 'react';
+import { type ReactNode, useMemo } from 'react';
 import { PageLayout, Table as DataTable } from '@/components';
 import { ROUTE_PATHS } from '@/constants/routes';
 import { useGetPendingMapFeatureRequests } from '@/services/hooks/recreation-resource-admin/useGetPendingMapFeatureRequests';
@@ -6,20 +6,19 @@ import { PendingMapFeatureRequestRowDto } from '@/services/recreation-resource-a
 import { buildPageItems, buildPageRange } from '@/utils/pagination';
 import { Breadcrumbs } from '@shared/index';
 import { Alert, Form, Pagination, Spinner, Stack } from 'react-bootstrap';
-import { Link } from '@tanstack/react-router';
+import { Link, useNavigate, useSearch } from '@tanstack/react-router';
+import {
+  DEFAULT_REQUESTS_PAGE_SIZE,
+  REQUESTS_PAGE_SIZE_OPTIONS,
+  type RequestsSortDirection,
+  type RequestsSortKey,
+  validateRequestsSearch,
+} from '@/pages/requests-page/requestsSearch';
 import './RequestsPage.scss';
 
 type RowDto = PendingMapFeatureRequestRowDto;
 
-type SortKey =
-  | 'rec_resource_id'
-  | 'name'
-  | 'recreation_district'
-  | 'natural_resource_district'
-  | 'recreation_type'
-  | 'geometry_type'
-  | 'feature_count'
-  | 'requested_at';
+type SortKey = RequestsSortKey;
 
 type SortValue = string | number;
 
@@ -31,7 +30,6 @@ type ColumnConfig = {
 };
 
 const DASH_PLACEHOLDER = '-';
-const PAGE_SIZE_OPTIONS = [10, 25, 50];
 const PAGE_SIZE_SELECT_ID = 'requests-pagination-page-size';
 const PAGE_SELECT_ID = 'requests-pagination-page';
 
@@ -183,10 +181,32 @@ const PaginationStep = ({
 
 export const RequestsPage = () => {
   const { data, isLoading, isError } = useGetPendingMapFeatureRequests();
-  const [sortKey, setSortKey] = useState<SortKey | null>(null);
-  const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc');
-  const [pageIndex, setPageIndex] = useState(0);
-  const [pageSize, setPageSize] = useState(25);
+  const search = useSearch({ from: '/requests' });
+  const navigate = useNavigate({ from: '/requests' });
+  const sortKey = search.sort ?? null;
+  const sortDirection = search.dir ?? 'asc';
+  const pageIndex = (search.page ?? 1) - 1;
+  const pageSize = search.page_size ?? DEFAULT_REQUESTS_PAGE_SIZE;
+
+  const setTableState = (
+    next: Partial<{
+      sortKey: SortKey;
+      sortDirection: RequestsSortDirection;
+      pageIndex: number;
+      pageSize: number;
+    }>,
+  ) =>
+    void navigate({
+      search: validateRequestsSearch({
+        sort: next.sortKey ?? sortKey,
+        dir: next.sortDirection ?? sortDirection,
+        page: (next.pageIndex ?? pageIndex) + 1,
+        page_size: next.pageSize ?? pageSize,
+      }),
+      resetScroll: false,
+    });
+  const setPageIndex = (nextPageIndex: number) =>
+    setTableState({ pageIndex: nextPageIndex });
 
   const rows = useMemo(() => data?.data ?? [], [data]);
 
@@ -229,13 +249,20 @@ export const RequestsPage = () => {
   );
 
   const handleSort = (nextSortKey: SortKey) => {
-    if (sortKey === nextSortKey) {
-      setSortDirection((current) => (current === 'asc' ? 'desc' : 'asc'));
-    } else {
-      setSortKey(nextSortKey);
-      setSortDirection(nextSortKey === 'requested_at' ? 'desc' : 'asc');
-    }
-    setPageIndex(0);
+    const nextSortDirection: RequestsSortDirection =
+      sortKey === nextSortKey
+        ? sortDirection === 'asc'
+          ? 'desc'
+          : 'asc'
+        : nextSortKey === 'requested_at'
+          ? 'desc'
+          : 'asc';
+
+    setTableState({
+      sortKey: nextSortKey,
+      sortDirection: nextSortDirection,
+      pageIndex: 0,
+    });
   };
 
   const renderSortableHeader = (label: string, key: SortKey) => {
@@ -309,7 +336,7 @@ export const RequestsPage = () => {
                   direction="prev"
                   disabled={currentPageIndex === 0}
                   onClick={() =>
-                    setPageIndex((current) => Math.max(0, current - 1))
+                    setPageIndex(Math.max(0, currentPageIndex - 1))
                   }
                 />
 
@@ -335,9 +362,7 @@ export const RequestsPage = () => {
                   direction="next"
                   disabled={currentPageIndex >= totalPages - 1}
                   onClick={() =>
-                    setPageIndex((current) =>
-                      Math.min(totalPages - 1, current + 1),
-                    )
+                    setPageIndex(Math.min(totalPages - 1, currentPageIndex + 1))
                   }
                 />
               </Pagination>
@@ -351,11 +376,10 @@ export const RequestsPage = () => {
                   label="Page size"
                   id={PAGE_SIZE_SELECT_ID}
                   value={pageSize}
-                  options={PAGE_SIZE_OPTIONS}
-                  onChange={(value) => {
-                    setPageSize(value);
-                    setPageIndex(0);
-                  }}
+                  options={REQUESTS_PAGE_SIZE_OPTIONS}
+                  onChange={(value) =>
+                    setTableState({ pageSize: value, pageIndex: 0 })
+                  }
                 />
 
                 <PaginationSelect

@@ -41,6 +41,7 @@ describe('RecResource $id Route', () => {
     expect(breadcrumb[0]).toEqual({
       label: 'Home',
       href: '/',
+      search: {},
     });
     expect(breadcrumb[1]).toEqual({
       label: 'Test Resource Name',

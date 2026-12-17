@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { Button, Card, Stack } from 'react-bootstrap';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faFilter } from '@fortawesome/free-solid-svg-icons';
@@ -13,10 +14,18 @@ import { SearchResultsPagination } from '@/pages/search/components/SearchResults
 import { SearchResultsSummary } from '@/pages/search/components/SearchResultsSummary';
 import { Route } from '@/routes';
 import { resolveAdminSearchRouteState } from '@/pages/search/utils/searchSchema';
+import { writeAdminSearchLastSearch } from '@/pages/search/utils/storage';
 import './SearchPage.scss';
 
 export function SearchPage() {
-  const search = resolveAdminSearchRouteState(Route.useSearch());
+  const rawSearch = Route.useSearch();
+  const search = resolveAdminSearchRouteState(rawSearch);
+  const rawSearchKey = JSON.stringify(rawSearch);
+
+  useEffect(() => {
+    writeAdminSearchLastSearch(JSON.parse(rawSearchKey));
+  }, [rawSearchKey]);
+
   const controller = useAdminSearchController(search);
   const columns = useAdminSearchColumns();
   const filterDraftKey = JSON.stringify({

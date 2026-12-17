@@ -89,8 +89,6 @@ export interface SearchResultsPaginationModel {
 export function useAdminSearchController(search: AdminSearchRouteState) {
   const navigate = useNavigate();
   const { isSuperAdmin } = useAuthorizations();
-  const [isRecStatusDefaultSuppressed, setIsRecStatusDefaultSuppressed] =
-    useState(false);
   const hasActiveFilters = hasActiveEditableFilters(search);
   const [isFilterPanelPreferredOpen, setIsFilterPanelPreferredOpen] = useState(
     () => readAdminSearchFilterPanelOpen(),
@@ -100,9 +98,7 @@ export function useAdminSearchController(search: AdminSearchRouteState) {
   >(null);
   // Default to Issued (HI) for non-super-admins only until the user clears/resets that default.
   const shouldApplyDefaultRecStatus =
-    !isSuperAdmin &&
-    search.recStatus.length === 0 &&
-    !isRecStatusDefaultSuppressed;
+    !isSuperAdmin && search.recStatus.length === 0 && !search.noDefaultStatus;
   const effectiveSearch = useMemo(
     () =>
       shouldApplyDefaultRecStatus ? { ...search, recStatus: ['HI'] } : search,
@@ -186,7 +182,7 @@ export function useAdminSearchController(search: AdminSearchRouteState) {
     [recStatusOptionsByType],
   );
   const updateSearch = (nextSearch: AdminSearchRouteState) =>
-    navigate({
+    void navigate({
       to: ROUTE_PATHS.LANDING,
       search: serializeAdminSearchRouteState(nextSearch),
       resetScroll: false,
@@ -286,17 +282,22 @@ export function useAdminSearchController(search: AdminSearchRouteState) {
     );
   const clearRecStatus = (value: string) => {
     const nextRecStatus = search.recStatus.filter((entry) => entry !== value);
-    if (nextRecStatus.length === 0) {
-      setIsRecStatusDefaultSuppressed(true);
-    }
-    updateSearch(setAdminSearchRecStatusFilter(search, nextRecStatus));
+    updateSearch({
+      ...setAdminSearchRecStatusFilter(search, nextRecStatus),
+      noDefaultStatus: nextRecStatus.length === 0,
+    });
   };
   const appliedFilterChips: AdminAppliedFilterChip[] = [];
   if (shouldApplyDefaultRecStatus) {
     appliedFilterChips.push({
       key: 'recStatus:HI:default',
       label: 'Issued',
-      onClear: () => setIsRecStatusDefaultSuppressed(true),
+      onClear: () =>
+        updateSearch({
+          ...search,
+          noDefaultStatus: true,
+          page: DEFAULT_ADMIN_SEARCH_STATE.page,
+        }),
     });
   }
   appliedFilterChips.push(
@@ -450,18 +451,18 @@ export function useAdminSearchController(search: AdminSearchRouteState) {
     setSort: (sort: AdminSearchRouteState['sort']) =>
       updateSearch(setAdminSearchSort(search, sort)),
     applyFilters: (filters: EditableAdminSearchFilters) => {
-      setIsRecStatusDefaultSuppressed((filters.recStatus?.length ?? 0) === 0);
       updateSearch({
         ...search,
         ...filters,
+        noDefaultStatus: (filters.recStatus?.length ?? 0) === 0,
         page: DEFAULT_ADMIN_SEARCH_STATE.page,
       });
     },
     resetFilters: () => {
-      setIsRecStatusDefaultSuppressed(true);
       updateSearch({
         ...search,
         ...EMPTY_ADMIN_SEARCH_FILTERS,
+        noDefaultStatus: true,
         page: DEFAULT_ADMIN_SEARCH_STATE.page,
       });
       setFilterPanelOpen(false);

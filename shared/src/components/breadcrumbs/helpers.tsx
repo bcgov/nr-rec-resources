@@ -38,7 +38,9 @@ export function getBreadcrumbItemProps(
   return {
     linkAs: item.href && !isActive ? Link : 'span',
     linkProps:
-      item.href && !isActive ? { to: item.href, 'aria-label': item.label } : {},
+      item.href && !isActive
+        ? { to: item.href, search: item.search, 'aria-label': item.label }
+        : {},
     active: isActive,
     ...(isActive && { 'aria-current': 'page' }),
   };

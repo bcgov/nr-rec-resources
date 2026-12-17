@@ -64,6 +64,7 @@ export const RecResourceReservationSection = (
 
         <EditableGuard isArchived={isArchived}>
           <Link
+            replace
             to={ROUTE_PATHS.REC_RESOURCE_RESERVATION_EDIT.replace(
               '$id',
               recResourceId,

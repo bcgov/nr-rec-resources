@@ -117,3 +117,18 @@ describe('validateAdminSearch', () => {
     });
   });
 });
+
+describe('noDefaultStatus', () => {
+  it('round-trips through the URL only while no file status is picked', () => {
+    expect(validateAdminSearch({ noDefaultStatus: 'true' })).toEqual({
+      noDefaultStatus: true,
+    });
+    expect(
+      validateAdminSearch({ noDefaultStatus: 'true', recStatus: 'AR' }),
+    ).toEqual({ recStatus: 'AR' });
+    expect(
+      resolveAdminSearchRouteState({ noDefaultStatus: true }).noDefaultStatus,
+    ).toBe(true);
+    expect(resolveAdminSearchRouteState({}).noDefaultStatus).toBe(false);
+  });
+});

@@ -43,13 +43,44 @@ vi.mock('@shared/index', () => ({
   Breadcrumbs: () => <nav data-testid="breadcrumbs" />,
 }));
 
-vi.mock('@tanstack/react-router', () => ({
-  Link: ({ to, params, children }: any) => (
-    <a href={to} data-params={JSON.stringify(params)}>
-      {children}
-    </a>
-  ),
-}));
+// table state lives in the URL, so fake a tiny search store that navigate writes to
+const routerSearch = vi.hoisted(() => {
+  let state: Record<string, unknown> = {};
+  const listeners = new Set<() => void>();
+  return {
+    get: () => state,
+    set: (next: Record<string, unknown>) => {
+      state = next;
+      listeners.forEach((listener) => listener());
+    },
+    reset: () => {
+      state = {};
+    },
+    subscribe: (listener: () => void) => {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+  };
+});
+
+vi.mock('@tanstack/react-router', async () => {
+  const { useSyncExternalStore } = await import('react');
+  return {
+    Link: ({ to, params, children }: any) => (
+      <a href={to} data-params={JSON.stringify(params)}>
+        {children}
+      </a>
+    ),
+    useSearch: () =>
+      useSyncExternalStore(routerSearch.subscribe, routerSearch.get),
+    useNavigate:
+      () =>
+      ({ search }: { search: Record<string, unknown> }) =>
+        routerSearch.set(search),
+  };
+});
 
 vi.mock(
   '@/services/hooks/recreation-resource-admin/useGetPendingMapFeatureRequests',
@@ -113,6 +144,7 @@ describe('RequestsPage', () => {
 
   beforeEach(() => {
     mockUseGetPendingMapFeatureRequests.mockReset();
+    routerSearch.reset();
   });
 
   describe('loading, error and empty states', () => {

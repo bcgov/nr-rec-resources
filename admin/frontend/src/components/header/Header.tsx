@@ -142,7 +142,10 @@ export const Header = () => {
                             className="dropdown-menu-item"
                             key={link.text}
                             onClick={() => {
-                              navigate({ to: link.url });
+                              navigate({
+                                to: link.url,
+                                search: link.getSearch?.(),
+                              });
                             }}
                           >
                             {link.text}

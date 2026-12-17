@@ -29,6 +29,7 @@ export const RecResourceActivitiesSection = ({
 
         <EditableGuard isArchived={isArchived}>
           <Link
+            replace
             to={ROUTE_PATHS.REC_RESOURCE_ACTIVITIES_FEATURES_EDIT.replace(
               '$id',
               rec_resource_id,

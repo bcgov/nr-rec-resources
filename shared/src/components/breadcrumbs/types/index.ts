@@ -12,6 +12,8 @@ export interface BreadcrumbItem {
   label: string;
   /** Optional navigation URL */
   href?: string;
+  /** Optional search params for href */
+  search?: Record<string, unknown>;
   /** Whether this item represents the current page */
   isCurrent?: boolean;
   /** Optional icon for the breadcrumb item */
