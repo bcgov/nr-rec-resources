@@ -119,6 +119,19 @@ vi.mock('@/components/auth', () => ({
 }));
 
 vi.mock(
+  '@/pages/rec-resource-page/components/RecResourceOverviewSection/RecResourceArchiveModal',
+  () => ({
+    RecResourceArchiveModal: ({ show, onCancel, recResourceId }: any) =>
+      show ? (
+        <div role="dialog" aria-label="Archive Resource">
+          <span>{recResourceId}</span>
+          <button onClick={onCancel}>Cancel archive</button>
+        </div>
+      ) : null,
+  }),
+);
+
+vi.mock(
   '@/pages/rec-resource-page/components/RecResourceGeospatialSection/ExhibitASection/ExhibitASection',
   () => ({
     ExhibitASection: () => (
@@ -309,7 +322,7 @@ describe('RecResourceGeospatialSection', () => {
     expect(screen.getByText('Edit')).toBeDefined();
   });
 
-  it('hides the edit link and Create new from users who are not super admins', () => {
+  it('hides the edit link and Amend from users who are not super admins', () => {
     mockUseAuthorizations.mockReturnValue({
       canView: true,
       canEdit: true,
@@ -320,7 +333,69 @@ describe('RecResourceGeospatialSection', () => {
     render(<RecResourceGeospatialSection />);
 
     expect(screen.queryByText('Edit')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Amend' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Archive' })).toBeNull();
+  });
+
+  it('shows Archive beside Amend and opens and cancels the confirmation', () => {
+    render(<RecResourceGeospatialSection />);
+
+    const create = screen.getByRole('button', { name: 'Amend' });
     expect(screen.queryByRole('button', { name: 'Create new' })).toBeNull();
+    const archive = screen.getByRole('button', { name: 'Archive' });
+    expect(archive).toBeEnabled();
+    expect(archive.parentElement).toBe(create.parentElement);
+    expect(screen.queryByText('Actions currently unavailable')).toBeNull();
+    fireEvent.click(archive);
+    expect(
+      screen.getByRole('dialog', { name: 'Archive Resource' }),
+    ).toHaveTextContent('REC0001');
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel archive' }));
+    expect(
+      screen.queryByRole('dialog', { name: 'Archive Resource' }),
+    ).toBeNull();
+  });
+
+  it.each(['PND', ' in_progress '])(
+    'disables Archive with an accessible explanation for active request %s',
+    (status) => {
+      mockUseGetPendingMapFeatureRequests.mockReturnValue({
+        data: { data: [{ amend_status_code: status }], total: 1 },
+      });
+      render(<RecResourceGeospatialSection />);
+
+      const archive = screen.getByRole('button', { name: 'Archive' });
+      expect(archive).toBeDisabled();
+      expect(archive).toHaveAccessibleDescription(
+        'Resource cannot be archived while there is an active SNCSC request.',
+      );
+      expect(
+        screen.getByText('Actions currently unavailable'),
+      ).toBeInTheDocument();
+      if (status.trim() !== 'PND') {
+        expect(screen.queryByText('Amend:')).not.toBeInTheDocument();
+      }
+    },
+  );
+
+  it.each(['APP', 'REJ', 'FAI'])(
+    'allows Archive for final status %s',
+    (status) => {
+      mockUseGetPendingMapFeatureRequests.mockReturnValue({
+        data: { data: [{ amend_status_code: status }], total: 1 },
+      });
+      render(<RecResourceGeospatialSection />);
+      expect(screen.getByRole('button', { name: 'Archive' })).toBeEnabled();
+    },
+  );
+
+  it('disables Archive while spatial submissions are loading', () => {
+    mockUseGetPendingMapFeatureRequests.mockReturnValue({
+      data: { data: [], total: 0 },
+      isLoading: true,
+    });
+    render(<RecResourceGeospatialSection />);
+    expect(screen.getByRole('button', { name: 'Archive' })).toBeDisabled();
   });
 
   it('renders geospatial overview items with formatted coordinates', () => {
@@ -720,15 +795,15 @@ describe('RecResourceGeospatialSection', () => {
     expect(within(row!).getAllByText('-').length).toBeGreaterThan(1);
   });
 
-  it('shows compact create form after clicking Create new', () => {
+  it('shows compact submission form after clicking Amend with no submissions', () => {
     render(<RecResourceGeospatialSection />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Create new' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Amend' }));
 
     expect(screen.getByTestId('mock-spatial-submission')).toBeDefined();
   });
 
-  it('disables Create new when there is already a pending spatial submission', () => {
+  it('shows both unavailable actions when there is a pending spatial submission', () => {
     mockUseGetPendingMapFeatureRequests.mockReturnValueOnce({
       data: {
         data: [
@@ -748,22 +823,37 @@ describe('RecResourceGeospatialSection', () => {
 
     render(<RecResourceGeospatialSection />);
 
-    const createButton = screen.getByRole('button', { name: 'Create new' });
+    const createButton = screen.getByRole('button', { name: 'Amend' });
     expect(createButton).toBeDisabled();
-    expect(
-      screen.getByText(
-        /A pending spatial submission already exists\. Wait until it is processed before creating a new request\./i,
-      ),
-    ).toBeInTheDocument();
+    expect(createButton).toHaveAccessibleDescription(
+      'A pending spatial submission already exists. Wait until it is processed before amending.',
+    );
+    const notice = screen.getByRole('alert');
+    expect(notice).toHaveTextContent('Actions currently unavailable');
+    expect(within(notice).getAllByRole('listitem')).toHaveLength(2);
+    expect(notice).toHaveTextContent(
+      'Archive: Resource cannot be archived while there is an active SNCSC request.',
+    );
 
     fireEvent.click(createButton);
     expect(screen.queryByTestId('mock-spatial-submission')).toBeNull();
   });
 
+  it('opens the submission form when an existing submission can be amended', () => {
+    mockUseGetPendingMapFeatureRequests.mockReturnValue({
+      data: { data: [{ amend_status_code: 'APP' }], total: 1 },
+    });
+    render(<RecResourceGeospatialSection />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Amend' }));
+    expect(screen.getByTestId('mock-spatial-submission')).toBeInTheDocument();
+    expect(screen.queryByText('Actions currently unavailable')).toBeNull();
+  });
+
   it('closes compact create form when child calls onCancel', () => {
     render(<RecResourceGeospatialSection />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Create new' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Amend' }));
     expect(screen.getByTestId('mock-spatial-submission')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Cancel create' }));
@@ -1614,7 +1704,7 @@ describe('RecResourceGeospatialSection', () => {
 
     render(<RecResourceGeospatialSection />);
 
-    expect(screen.getByRole('button', { name: 'Create new' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Amend' })).toBeDisabled();
   });
 
   it('opens unarchive options for archived resources and can continue to upload flow', () => {

@@ -6,6 +6,7 @@ import { RecreationResourceRepository } from '@/recreation-resources/recreation-
 import { RecreationResourceService } from '@/recreation-resources/recreation-resource.service';
 import { SncscStatusRequestService } from '@/sncsc/sncsc-status-request.service';
 import {
+  BadRequestException,
   InternalServerErrorException,
   NotFoundException,
 } from '@nestjs/common';
@@ -25,6 +26,7 @@ describe('RecreationResourceService', () => {
       findSummaryById: vi.fn(),
       findPendingMapFeatureRequests: vi.fn(),
       findMapFeatureRequestsByRecResourceId: vi.fn(),
+      hasActiveSncscRequestForRecResourceId: vi.fn(),
     } as unknown as RecreationResourceRepository;
     prisma = {
       recreation_resource: {
@@ -50,6 +52,9 @@ describe('RecreationResourceService', () => {
 
   it('should archive the resource and disable public display', async () => {
     const recResourceId = 'REC123';
+    (repo.hasActiveSncscRequestForRecResourceId as any).mockResolvedValue(
+      false,
+    );
     (prisma.recreation_resource.update as any).mockResolvedValue({
       rec_resource_id: recResourceId,
       rec_status_code: 'AR',
@@ -66,6 +71,19 @@ describe('RecreationResourceService', () => {
       },
       select: { rec_resource_id: true },
     });
+  });
+
+  it('should prevent archiving when resource has active SNCSC requests', async () => {
+    (repo.hasActiveSncscRequestForRecResourceId as any).mockResolvedValue(true);
+
+    await expect(service.archive('REC999')).rejects.toThrow(
+      BadRequestException,
+    );
+
+    expect(repo.hasActiveSncscRequestForRecResourceId).toHaveBeenCalledWith(
+      'REC999',
+    );
+    expect(prisma.recreation_resource.update).not.toHaveBeenCalled();
   });
 
   it('should return suggestions in correct format', async () => {
