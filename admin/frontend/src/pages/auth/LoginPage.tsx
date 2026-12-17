@@ -1,7 +1,6 @@
 import { AuthLayout } from '@/components/auth/AuthLayout';
 import { LoginPanel } from '@/components/auth/LoginPanel';
 import { CONTACT } from '@/constants/contact';
-import { ROUTE_PATHS } from '@/constants/routes';
 import { useAuthContext } from '@/contexts/AuthContext';
 import { faEnvelope } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
@@ -12,7 +11,7 @@ export const LoginPage = () => {
   const { authService } = useAuthContext();
 
   const handleLogin = useCallback(async () => {
-    await authService.login(ROUTE_PATHS.LANDING);
+    await authService.login();
   }, [authService]);
 
   return (

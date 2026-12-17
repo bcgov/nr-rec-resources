@@ -54,25 +54,6 @@ vi.mock(
   }),
 );
 
-vi.mock(
-  '@/pages/rec-resource-page/components/RecResourceOverviewSection/RecResourceArchiveModal',
-  () => {
-    const RecResourceArchiveModal = ({ show, onCancel, onArchive }: any) =>
-      show ? (
-        <div data-testid="delete-modal">
-          <button onClick={onCancel} data-testid="modal-cancel">
-            Cancel
-          </button>
-          <button onClick={onArchive} data-testid="modal-confirm">
-            Archive
-          </button>
-        </div>
-      ) : null;
-
-    return { RecResourceArchiveModal };
-  },
-);
-
 describe('RecResourceOverviewSection', () => {
   const mockLocation = {
     href: '',
@@ -430,52 +411,31 @@ describe('RecResourceOverviewSection', () => {
     });
   });
 
-  it('shows archive button for super-admin on active resources and supports cancel', () => {
-    mockUseAuthorizations.mockReturnValue({
-      canView: true,
-      canEdit: true,
-      canViewFeatureFlag: false,
-      canEditFeatureFlag: false,
-      isSuperAdmin: true,
-    });
+  it.each(['OP', 'AR'])(
+    'does not show archive actions for status %s',
+    (status) => {
+      mockUseAuthorizations.mockReturnValue({
+        canView: true,
+        canEdit: true,
+        canViewFeatureFlag: false,
+        canEditFeatureFlag: false,
+        isSuperAdmin: true,
+      });
 
-    renderWithProvider(
-      <RecResourceOverviewSection recResource={recResource} />,
-    );
+      renderWithProvider(
+        <RecResourceOverviewSection
+          recResource={{ ...recResource, rec_status_code: status }}
+        />,
+      );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Archive' }));
-    expect(screen.getByTestId('delete-modal')).toBeInTheDocument();
-
-    fireEvent.click(screen.getByTestId('modal-cancel'));
-    expect(screen.queryByTestId('delete-modal')).not.toBeInTheDocument();
-  });
-
-  it('shows unarchive action for super-admin on archived resources and navigates to geospatial hash', () => {
-    mockUseAuthorizations.mockReturnValue({
-      canView: true,
-      canEdit: true,
-      canViewFeatureFlag: false,
-      canEditFeatureFlag: false,
-      isSuperAdmin: true,
-    });
-
-    renderWithProvider(
-      <RecResourceOverviewSection
-        recResource={{ ...recResource, rec_status_code: 'AR' }}
-      />,
-    );
-
-    fireEvent.click(screen.getByRole('button', { name: 'Unarchive' }));
-
-    expect(mockNavigate).toHaveBeenCalledWith({
-      replace: true,
-      to: ROUTE_PATHS.REC_RESOURCE_GEOSPATIAL.replace(
-        '$id',
-        recResource.rec_resource_id,
-      ),
-      hash: 'spatial-submissions',
-    });
-  });
+      expect(
+        screen.queryByRole('button', { name: 'Archive' }),
+      ).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole('button', { name: 'Unarchive' }),
+      ).not.toBeInTheDocument();
+    },
+  );
 
   it('hides archive and unarchive actions for non-super-admin users', () => {
     renderWithProvider(

@@ -777,4 +777,22 @@ export class RecreationResourceRepository {
       Prisma.sql`rss.tenure_id = ${rec_resource_id} AND rss.status IS DISTINCT FROM 'FAI'`,
     );
   }
+
+  async hasActiveSncscRequestForRecResourceId(
+    rec_resource_id: string,
+  ): Promise<boolean> {
+    const rows = await this.prisma.$queryRaw<
+      Array<{ exists: boolean }>
+    >(Prisma.sql`
+      SELECT EXISTS (
+        SELECT 1
+        FROM rst.recreation_spatial_submission rss
+        WHERE rss.tenure_id = ${rec_resource_id}
+          AND rss.status IS NOT NULL
+          AND rss.status NOT IN ('APP', 'REJ', 'FAI')
+      ) AS exists
+    `);
+
+    return Boolean(rows[0]?.exists);
+  }
 }

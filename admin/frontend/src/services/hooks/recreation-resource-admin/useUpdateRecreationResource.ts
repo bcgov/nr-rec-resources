@@ -29,7 +29,7 @@ export function useUpdateRecreationResource() {
       });
       return mapRecreationResourceDetail(response);
     },
-    onSuccess: (data, variables) => {
+    onSuccess: async (data, variables) => {
       // Keep the detail query in sync so "Last inspected" labels and summary cards refresh immediately.
       queryClient.setQueryData(
         RECREATION_RESOURCE_QUERY_KEYS.detail(variables.recResourceId),
@@ -38,6 +38,11 @@ export function useUpdateRecreationResource() {
       // Also refetch to guarantee consistency with server-side transforms/normalization.
       void queryClient.invalidateQueries({
         queryKey: RECREATION_RESOURCE_QUERY_KEYS.detail(
+          variables.recResourceId,
+        ),
+      });
+      await queryClient.invalidateQueries({
+        queryKey: RECREATION_RESOURCE_QUERY_KEYS.summary(
           variables.recResourceId,
         ),
       });

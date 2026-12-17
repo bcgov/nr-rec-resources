@@ -1,6 +1,10 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { HttpService } from '@nestjs/axios';
 import { firstValueFrom } from 'rxjs';
+import {
+  ExternalIntegration,
+  trackExternalCall,
+} from '@shared/api/external-call/external-call.tracker';
 
 const BCGW_BASE =
   'https://maps.gov.bc.ca/arcgis/rest/services/whse/bcgw_pub_whse_forest_tenure/MapServer';
@@ -84,8 +88,16 @@ export class GeospatialService {
       outSR: '102100',
     });
 
-    const response = await firstValueFrom(
-      this.httpService.get(`${queryUrl}?${params}`),
+    const url = `${queryUrl}?${params}`;
+    const response = await trackExternalCall(
+      {
+        integration: ExternalIntegration.BCGW,
+        operation: 'queryBcgwLayer',
+        method: 'GET',
+        url,
+        context: { idCount: ids.length },
+      },
+      () => firstValueFrom(this.httpService.get(url)),
     );
     return response.data;
   }

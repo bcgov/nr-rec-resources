@@ -3,8 +3,14 @@ import { getRecreationResourceSuggestions } from '@prisma-generated-sql/getRecre
 import { PrismaService } from '@/prisma.service';
 import { SncscStatusRequestService } from '@/sncsc/sncsc-status-request.service';
 import {
+  ExternalIntegration,
+  trackedFetch,
+} from '@shared/api/external-call/external-call.tracker';
+import {
+  BadRequestException,
   Injectable,
   InternalServerErrorException,
+  Logger,
   NotFoundException,
   Optional,
 } from '@nestjs/common';
@@ -39,6 +45,7 @@ import {
 
 @Injectable()
 export class RecreationResourceService {
+  private readonly logger = new Logger(RecreationResourceService.name);
   private static readonly SUMMARY_CACHE_TTL_MS = 30_000;
   private static readonly SEARCH_CACHE_TTL_MS = 15_000;
 
@@ -378,9 +385,13 @@ export class RecreationResourceService {
     const query = new URLSearchParams({ acronym });
 
     try {
-      const response = await fetch(
+      const response = await trackedFetch(
         `${baseUrl}/api/clients/findByAcronym?${query.toString()}`,
         { headers },
+        {
+          integration: ExternalIntegration.FOREST_CLIENT,
+          operation: 'findClientByAcronym',
+        },
       );
 
       if (!response.ok) {
@@ -410,7 +421,11 @@ export class RecreationResourceService {
         client_number: match.clientNumber,
         client_name: match.clientName,
       };
-    } catch {
+    } catch (error) {
+      // http failures are already logged by trackedFetch, this covers bad json
+      this.logger.warn(
+        `Forest Client lookup for acronym ${acronym} failed, continuing without client info: ${error instanceof Error ? error.message : String(error)}`,
+      );
       return null;
     }
   }
@@ -463,6 +478,17 @@ export class RecreationResourceService {
    * @param rec_resource_id - The resource ID
    */
   async archive(rec_resource_id: string): Promise<void> {
+    const hasActiveSncscRequest =
+      await this.recreationResourceRepository.hasActiveSncscRequestForRecResourceId(
+        rec_resource_id,
+      );
+
+    if (hasActiveSncscRequest) {
+      throw new BadRequestException(
+        'Resource cannot be archived while there is an active SNCSC request.',
+      );
+    }
+
     // Perform the update - Prisma errors will be caught by global exception filter
     await this.prisma.recreation_resource.update({
       where: { rec_resource_id },

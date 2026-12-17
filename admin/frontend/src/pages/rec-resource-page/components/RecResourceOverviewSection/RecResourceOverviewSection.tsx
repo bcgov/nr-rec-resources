@@ -13,8 +13,6 @@ import { RecResourceEstablishmentOrderSection } from '../RecResourceEstablishmen
 import { RecResourceLocationSection } from '../RecResourceLocationSection';
 import { RecreationResourceAccessRow, VisibleOnPublicSite } from './components';
 import { FieldItem } from '../shared/FieldItem';
-import { useState } from 'react';
-import { RecResourceArchiveModal } from './RecResourceArchiveModal';
 import { useAuthorizations } from '@/hooks/useAuthorizations';
 
 // "Name (CODE)", or just the name if there's no code
@@ -30,8 +28,7 @@ export const RecResourceOverviewSection = (
 ) => {
   const navigate = useRecResourceNavigate();
   const { recResource } = props;
-  const { isSuperAdmin, canEdit } = useAuthorizations();
-  const [isArchiveModalOpen, setIsArchiveModalOpen] = useState(false);
+  const { canEdit } = useAuthorizations();
   const isArchived = recResource.rec_status_code === 'AR';
 
   const overviewItems = [
@@ -112,51 +109,29 @@ export const RecResourceOverviewSection = (
 
   return (
     <Stack direction="vertical" gap={4}>
-      <div className="d-flex justify-content-between align-items-center">
+      <div className="d-flex justify-content-between align-items-start gap-3">
         <h2>Overview</h2>
-        <Stack direction="horizontal" gap={2}>
-          {canEdit && (
-            <EditableGuard isArchived={isArchived}>
-              <Button
-                variant="outline-primary"
-                onClick={() =>
-                  navigate({
-                    to: ROUTE_PATHS.REC_RESOURCE_OVERVIEW_EDIT.replace(
-                      '$id',
-                      recResource.rec_resource_id,
-                    ),
-                  })
-                }
-              >
-                Edit
-              </Button>
-            </EditableGuard>
-          )}
-          {isSuperAdmin && !isArchived && (
-            <Button
-              variant="outline-primary"
-              onClick={() => setIsArchiveModalOpen(true)}
-            >
-              Archive
-            </Button>
-          )}
-          {isSuperAdmin && isArchived && (
-            <Button
-              variant="outline-primary"
-              onClick={() =>
-                navigate({
-                  to: ROUTE_PATHS.REC_RESOURCE_GEOSPATIAL.replace(
-                    '$id',
-                    recResource.rec_resource_id,
-                  ),
-                  hash: 'spatial-submissions',
-                })
-              }
-            >
-              Unarchive
-            </Button>
-          )}
-        </Stack>
+        <div className="d-flex flex-column align-items-end">
+          <Stack direction="horizontal" gap={2} className="justify-content-end">
+            {canEdit && (
+              <EditableGuard isArchived={isArchived}>
+                <Button
+                  variant="outline-primary"
+                  onClick={() =>
+                    navigate({
+                      to: ROUTE_PATHS.REC_RESOURCE_OVERVIEW_EDIT.replace(
+                        '$id',
+                        recResource.rec_resource_id,
+                      ),
+                    })
+                  }
+                >
+                  Edit
+                </Button>
+              </EditableGuard>
+            )}
+          </Stack>
+        </div>
       </div>
 
       <Row>
@@ -210,12 +185,6 @@ export const RecResourceOverviewSection = (
       />
 
       {recResource && <RecResourceLocationSection recResource={recResource} />}
-      <RecResourceArchiveModal
-        show={isArchiveModalOpen}
-        recResourceId={recResource.rec_resource_id}
-        resourceName={recResource.name}
-        onCancel={() => setIsArchiveModalOpen(false)}
-      />
     </Stack>
   );
 };

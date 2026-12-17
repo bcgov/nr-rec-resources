@@ -1,5 +1,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import { Alert, Button, Spinner, Stack } from 'react-bootstrap';
+import { faCircleInfo } from '@fortawesome/free-solid-svg-icons';
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { EditableGuard } from '@/components/auth';
 import { RecResourceLocationSection } from '@/pages/rec-resource-page/components/RecResourceLocationSection';
 import { Route } from '@/routes/rec-resource/$id/geospatial';
@@ -22,6 +24,7 @@ import { SpatialSubmissionsTable } from '@/pages/rec-resource-page/components/Re
 import { UnarchiveOptionsPanel } from '@/pages/rec-resource-page/components/RecResourceGeospatialSection/components/UnarchiveOptionsPanel';
 import { RegenerateExhibitAModal } from '@/pages/rec-resource-page/components/RecResourceGeospatialSection/components/RegenerateExhibitAModal';
 import { useAuthorizations } from '@/hooks/useAuthorizations';
+import { RecResourceArchiveModal } from '@/pages/rec-resource-page/components/RecResourceOverviewSection/RecResourceArchiveModal';
 
 export function RecResourceGeospatialSection() {
   const params = Route.useParams();
@@ -31,6 +34,7 @@ export function RecResourceGeospatialSection() {
   const isArchived = recResource?.rec_status_code === 'AR';
 
   const [isSpatialSubmissionOpen, setIsSpatialSubmissionOpen] = useState(false);
+  const [isArchiveModalOpen, setIsArchiveModalOpen] = useState(false);
   // Keyed by application_guid only.
   const [exhibitAUrlBySubmission, setExhibitAUrlBySubmission] = useState<
     Record<string, string>
@@ -142,6 +146,13 @@ export function RecResourceGeospatialSection() {
   );
   const forceNewRequest = !hasApprovedSubmission;
   const isRequestsBusy = isRequestsLoading || isRequestsFetching;
+  const hasActiveSncscRequest = submissionRows.some((row) => {
+    const status = row.amend_status_code?.toUpperCase().trim() ?? '';
+    return Boolean(status) && !['APP', 'REJ', 'FAI'].includes(status);
+  });
+  const archiveBlockedReason = hasActiveSncscRequest
+    ? 'Resource cannot be archived while there is an active SNCSC request.'
+    : null;
   const disableCreateAction =
     isRequestsBusy || (!isArchived && hasPendingSubmission);
 
@@ -150,7 +161,7 @@ export function RecResourceGeospatialSection() {
     unarchive.openOptions();
   };
 
-  const createButtonLabel = isArchived ? 'Unarchive' : 'Create new';
+  const createButtonLabel = isArchived ? 'Unarchive' : 'Amend';
   const handleCreateOrUnarchive = isArchived
     ? handleStartUnarchive
     : () => {
@@ -218,20 +229,71 @@ export function RecResourceGeospatialSection() {
             {isSuperAdmin &&
             !isSpatialSubmissionOpen &&
             !unarchive.showOptions ? (
-              <div className="mt-3">
+              <div className="geospatial-section__submission-controls mt-3">
                 <Button
                   size="sm"
                   variant="primary"
                   onClick={handleCreateOrUnarchive}
                   disabled={disableCreateAction}
+                  aria-describedby={
+                    !isArchived && hasPendingSubmission
+                      ? 'submission-blocked-reason'
+                      : undefined
+                  }
                 >
                   {createButtonLabel}
                 </Button>
-                {!isArchived && hasPendingSubmission ? (
-                  <p className="text-muted mt-2 mb-0">
-                    A pending spatial submission already exists. Wait until it
-                    is processed before creating a new request.
-                  </p>
+                {!isArchived && recResource && (
+                  <Button
+                    size="sm"
+                    variant="outline-primary"
+                    className="ms-2"
+                    onClick={() => setIsArchiveModalOpen(true)}
+                    disabled={isRequestsBusy || hasActiveSncscRequest}
+                    aria-describedby={
+                      archiveBlockedReason
+                        ? 'archive-blocked-reason'
+                        : undefined
+                    }
+                  >
+                    Archive
+                  </Button>
+                )}
+                {!isArchived &&
+                (hasPendingSubmission ||
+                  (recResource && archiveBlockedReason)) ? (
+                  <Alert
+                    variant="info"
+                    className="geospatial-section__actions-notice d-flex gap-2 align-items-start mt-3 mb-0"
+                  >
+                    <FontAwesomeIcon
+                      icon={faCircleInfo}
+                      className="mt-1"
+                      aria-hidden
+                    />
+                    <div>
+                      <h3 className="h6 mb-1">Actions currently unavailable</h3>
+                      <ul className="mb-0 ps-3">
+                        {hasPendingSubmission && (
+                          <li>
+                            <strong>Amend:</strong>{' '}
+                            <span id="submission-blocked-reason">
+                              A pending spatial submission already exists. Wait
+                              until it is processed before amending.
+                            </span>
+                          </li>
+                        )}
+                        {recResource && archiveBlockedReason && (
+                          <li>
+                            <strong>Archive:</strong>{' '}
+                            <span id="archive-blocked-reason">
+                              {archiveBlockedReason}
+                            </span>
+                          </li>
+                        )}
+                      </ul>
+                    </div>
+                  </Alert>
                 ) : null}
               </div>
             ) : null}
@@ -314,6 +376,15 @@ export function RecResourceGeospatialSection() {
               void regenerate.confirm();
             }}
           />
+          {recResource && (
+            <RecResourceArchiveModal
+              show={isArchiveModalOpen}
+              recResourceId={recResourceId}
+              resourceName={recResource.name}
+              archiveBlockedReason={archiveBlockedReason}
+              onCancel={() => setIsArchiveModalOpen(false)}
+            />
+          )}
         </div>
       </div>
     </Stack>

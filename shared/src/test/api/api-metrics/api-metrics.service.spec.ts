@@ -5,6 +5,7 @@ import {
   PutMetricDataCommand,
 } from '@aws-sdk/client-cloudwatch';
 import { ApiMetricsService } from '@shared/api/api-metrics/api-metrics.service';
+import { ErrorTypes } from '@shared/api/api-metrics/api-metrics.constants';
 
 vi.mock('@aws-sdk/client-cloudwatch');
 
@@ -121,6 +122,58 @@ describe('ApiMetricsService', () => {
       expect(result[0]!.Value).toBe(1);
       expect(result[1]!.Value).toBe(1);
       expect(result[0]!.Unit).toBe('Count');
+    });
+  });
+
+  describe('buildExternalCallDatums', () => {
+    const dims = (datum: {
+      Dimensions?: { Name?: string; Value?: string }[];
+    }) =>
+      Object.fromEntries(
+        (datum.Dimensions ?? []).map((d) => [d.Name, d.Value]),
+      );
+
+    it('should build count and latency datums for a successful call', () => {
+      const result = service.buildExternalCallDatums(
+        'SNCSC',
+        'getOauthToken',
+        120,
+      );
+
+      expect(result.map((d) => d.MetricName)).toEqual([
+        'ExternalRequestCount',
+        'ExternalRequestCount',
+        'ExternalRequestLatency',
+      ]);
+      expect(dims(result[0]!)).toEqual({
+        Integration: 'SNCSC',
+        Operation: 'getOauthToken',
+      });
+      expect(dims(result[1]!)).toEqual({ Integration: 'SNCSC' });
+      expect(result[2]!.Value).toBe(120);
+    });
+
+    it('should add per-operation and per-integration error datums', () => {
+      const result = service.buildExternalCallDatums(
+        'ArcGIS',
+        'exportWebMap',
+        30000,
+        ErrorTypes.TIMEOUT,
+      );
+
+      const errors = result.filter(
+        (d) => d.MetricName === 'ExternalErrorCount',
+      );
+      expect(errors).toHaveLength(2);
+      expect(dims(errors[0]!)).toEqual({
+        Integration: 'ArcGIS',
+        Operation: 'exportWebMap',
+        ErrorType: 'Timeout',
+      });
+      expect(dims(errors[1]!)).toEqual({
+        Integration: 'ArcGIS',
+        ErrorType: 'Timeout',
+      });
     });
   });
 });
