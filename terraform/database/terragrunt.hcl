@@ -53,6 +53,10 @@ terraform {
       source  = "hashicorp/aws"
       version = "6.61.0"
     }
+    postgresql = {
+      source  = "cyrilgdn/postgresql"
+      version = "~> 1.24"
+    }
   }
 }
 
