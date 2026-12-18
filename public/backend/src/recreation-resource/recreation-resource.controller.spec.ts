@@ -506,7 +506,7 @@ describe('RecreationResourceController', () => {
       const result = await controller.getSummary(1);
 
       expect(result).toEqual(mockSummary);
-      expect(summaryService.findAll).toHaveBeenCalledWith(1);
+      expect(summaryService.findAll).toHaveBeenCalledWith(1, undefined);
     });
 
     it('should parse and pass the page param as a number', async () => {
@@ -515,7 +515,14 @@ describe('RecreationResourceController', () => {
 
       await controller.getSummary(50);
 
-      expect(summaryService.findAll).toHaveBeenCalledWith(50);
+      expect(summaryService.findAll).toHaveBeenCalledWith(50, undefined);
+    });
+
+    it('passes changedSince to the summary service', async () => {
+      const summaryService = app.get(RecreationResourceSummaryService);
+      const changedSince = new Date('2026-12-07T19:19:00Z');
+      await controller.getSummary(2, changedSince);
+      expect(summaryService.findAll).toHaveBeenCalledWith(2, changedSince);
     });
   });
 });

@@ -90,6 +90,21 @@ describe('RecreationResourceSummaryService', () => {
     await service.findAll();
 
     expect(prismaService.$queryRawTyped).toHaveBeenCalledOnce();
+    expect(getRecreationResourceSummary).toHaveBeenLastCalledWith(
+      1000,
+      0,
+      null,
+    );
+  });
+
+  it('passes changedSince and page offset to the query', async () => {
+    const changedSince = new Date('2026-12-07T19:19:00Z');
+    await service.findAll(2, changedSince);
+    expect(getRecreationResourceSummary).toHaveBeenLastCalledWith(
+      1000,
+      1000,
+      changedSince,
+    );
   });
 
   it('should calculate totalPages correctly', async () => {
