@@ -8,6 +8,7 @@ import { SearchSubmitBar } from '@/pages/search/components/SearchSubmitBar';
 import { FilterAccordion } from '@/pages/search/components/FilterAccordion';
 import { AppliedFilterChips } from '@/pages/search/components/AppliedFilterChips';
 import { ColumnVisibilityMenu } from '@/pages/search/components/ColumnVisibilityMenu';
+import { SavedSearchFiltersMenu } from '@/pages/search/components/SavedSearchFiltersMenu';
 import { SearchResultsTable } from '@/pages/search/components/SearchResultsTable';
 import { SearchResultsPagination } from '@/pages/search/components/SearchResultsPagination';
 import { SearchResultsSummary } from '@/pages/search/components/SearchResultsSummary';
@@ -65,6 +66,27 @@ export function SearchPage() {
                 <ColumnVisibilityMenu
                   visibleColumns={columns.visibleColumns}
                   onToggle={columns.toggleColumn}
+                />
+                <SavedSearchFiltersMenu
+                  filters={{
+                    type: search.type,
+                    district: search.district,
+                    activities: search.activities,
+                    access: search.access,
+                    closestCommunity: search.closestCommunity,
+                    visibleOnWebsite: search.visibleOnWebsite,
+                    establishment_date_from: search.establishment_date_from,
+                    establishment_date_to: search.establishment_date_to,
+                    established: search.established,
+                    publicAccessStatus: search.publicAccessStatus,
+                    recStatus: search.recStatus,
+                  }}
+                  columns={columns.visibleColumns}
+                  sort={search.sort}
+                  onApply={(saved) => {
+                    columns.setVisibleColumns(saved.columns);
+                    controller.applySavedSearch(saved.filters, saved.sort);
+                  }}
                 />
                 <Button
                   variant="outline-primary"

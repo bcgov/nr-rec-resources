@@ -21,6 +21,7 @@ export function useAdminSearchColumns() {
 
   return {
     visibleColumns,
+    setVisibleColumns: updateVisibleColumns,
     toggleColumn: (columnId: AdminSearchColumnId) => {
       if (columnId === 'rec_resource_id') {
         return;

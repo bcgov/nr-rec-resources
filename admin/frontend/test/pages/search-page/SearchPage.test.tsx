@@ -90,6 +90,10 @@ vi.mock('@/pages/search/components/ColumnVisibilityMenu', () => ({
   ),
 }));
 
+vi.mock('@/pages/search/components/SavedSearchFiltersMenu', () => ({
+  SavedSearchFiltersMenu: () => null,
+}));
+
 vi.mock('@/pages/search/components/SearchResultsTable', () => ({
   SearchResultsTable: ({
     rows,

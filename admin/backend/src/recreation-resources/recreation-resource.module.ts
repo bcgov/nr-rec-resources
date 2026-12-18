@@ -21,6 +21,7 @@ import { TrailsModule } from './trails/trails.module';
 import { AdvisoriesModule } from './advisories/advisories.module';
 import { RecreationAssetModule } from '@/resource-asset/resource-asset.module';
 import { SncscModule } from '@/sncsc/sncsc.module';
+import { SavedSearchFiltersModule } from './saved-search-filters/saved-search-filters.module';
 
 @Module({
   imports: [
@@ -42,6 +43,7 @@ import { SncscModule } from '@/sncsc/sncsc.module';
     AdvisoriesModule,
     RecreationAssetModule,
     SncscModule,
+    SavedSearchFiltersModule,
   ],
   controllers: [RecreationResourceController],
   providers: [

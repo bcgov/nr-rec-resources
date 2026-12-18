@@ -1914,6 +1914,23 @@ view recreation_resource_type_view_public {
   @@schema("rst")
 }
 
+model saved_search_filter {
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  idir_username String    @db.VarChar(100)
+  name          String    @db.VarChar(100)
+  filters       Json      @db.JsonB
+  columns       String[]
+  sort          String    @default("name:asc") @db.VarChar(40)
+  is_default    Boolean   @default(false)
+  last_used_at  DateTime? @db.Timestamptz(6)
+  created_at    DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at    DateTime  @updatedAt @db.Timestamptz(6)
+
+  @@unique([idir_username, name], map: "uq_saved_search_filter_user_name")
+  @@index([idir_username, last_used_at(sort: Desc)], map: "idx_saved_search_filter_user_recent")
+  @@schema("admin")
+}
+
 enum trail_types {
   BLUE
   GREEN
