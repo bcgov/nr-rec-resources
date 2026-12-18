@@ -457,6 +457,18 @@ export function useAdminSearchController(search: AdminSearchRouteState) {
         page: DEFAULT_ADMIN_SEARCH_STATE.page,
       });
     },
+    applySavedSearch: (
+      filters: EditableAdminSearchFilters,
+      sort: AdminSearchRouteState['sort'],
+    ) => {
+      setIsRecStatusDefaultSuppressed((filters.recStatus?.length ?? 0) === 0);
+      updateSearch({
+        ...search,
+        ...filters,
+        sort,
+        page: DEFAULT_ADMIN_SEARCH_STATE.page,
+      });
+    },
     resetFilters: () => {
       setIsRecStatusDefaultSuppressed(true);
       updateSearch({
