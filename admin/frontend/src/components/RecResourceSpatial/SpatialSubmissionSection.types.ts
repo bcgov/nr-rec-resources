@@ -10,6 +10,7 @@ export interface SpatialSubmissionSectionProps {
   forceNewRequest?: boolean;
   existingSectionIds?: string[];
   showCreateHeading?: boolean;
+  embeddedHeading?: string;
   useGeospatialCompactForm?: boolean;
   onCancel?: () => void;
   onSubmissionResult?: (status: {

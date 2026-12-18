@@ -48,6 +48,7 @@ export const SpatialSubmissionSection = ({
   forceNewRequest = false,
   existingSectionIds = [],
   showCreateHeading = false,
+  embeddedHeading = 'Create new',
   useGeospatialCompactForm = false,
   onCancel,
   onSubmissionResult,
@@ -87,6 +88,9 @@ export const SpatialSubmissionSection = ({
   const [createStatus, setCreateStatus] = useState<CreateStatus | null>(null);
   const [editableFeatureCollection, setEditableFeatureCollection] =
     useState<SpatialFeatureCollection | null>(null);
+  const [validatedFeatureType, setValidatedFeatureType] = useState<
+    string | null
+  >(null);
   const [featureSectionIds, setFeatureSectionIds] = useState<
     FeatureSectionId[]
   >([]);
@@ -178,6 +182,7 @@ export const SpatialSubmissionSection = ({
 
   const resetSpatialPreviewState = () => {
     setEditableFeatureCollection(null);
+    setValidatedFeatureType(null);
     setFeatureSectionIds([]);
     setSectionIdFieldName(null);
     setSelectedFeatureIndex(null);
@@ -254,6 +259,7 @@ export const SpatialSubmissionSection = ({
     ];
 
     setEditableFeatureCollection(featureCollection);
+    setValidatedFeatureType(values.featureType);
     const nextFeatureSectionIds = sectionIdDetails.featureSectionIds.map(
       (f) => {
         const editAction =
@@ -408,7 +414,10 @@ export const SpatialSubmissionSection = ({
       return;
     }
 
-    if (!editableFeatureCollection?.features?.length) {
+    if (
+      !editableFeatureCollection?.features?.length ||
+      validatedFeatureType !== values.featureType
+    ) {
       setCreateStatus({
         variant: 'danger',
         message: 'Please validate a shapefile before creating the request.',
@@ -561,6 +570,7 @@ export const SpatialSubmissionSection = ({
   const hasAllRequiredFields = missingRequiredFields.length === 0 || editMode;
   const canCreateRequest =
     Boolean(editableFeatureCollection?.features?.length) &&
+    validatedFeatureType === values.featureType &&
     hasAllRequiredFields &&
     !issues.some((issue) => issue.severity === 'ERROR');
 
@@ -581,14 +591,16 @@ export const SpatialSubmissionSection = ({
     (issue) => issue.severity === 'ERROR',
   );
   const hasValidationSuccessNotice =
-    Boolean(editableFeatureCollection?.features?.length) && issues.length === 0;
+    Boolean(editableFeatureCollection?.features?.length) &&
+    validatedFeatureType === values.featureType &&
+    issues.length === 0;
 
   return (
     <div
       className={`spatial-submission-section${showCreateHeading ? ' spatial-submission-section--embedded' : ''}`}
     >
       {showCreateHeading ? (
-        <h3 className="mb-0">Create new</h3>
+        <h3 className="mb-0">{embeddedHeading}</h3>
       ) : (
         <div className="exhibit-a-section__header">
           <h2 className="exhibit-a-section__title">Spatial submission</h2>

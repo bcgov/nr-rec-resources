@@ -78,6 +78,9 @@ describe('CreateNewPage', () => {
 
     render(<CreateNewPage />);
 
+    expect(
+      screen.getByRole('heading', { name: 'Create new' }),
+    ).toBeInTheDocument();
     expect(screen.getByTestId('spatial-submission-section')).toHaveAttribute(
       'data-rec-resource-id',
       'REC000123',

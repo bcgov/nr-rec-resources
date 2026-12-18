@@ -1098,12 +1098,10 @@ resource "aws_cloudwatch_dashboard" "sncsc_dashboard" {
           view    = "timeSeries"
           stacked = false
           yAxis   = { left = { label = "Count" } }
-          metrics = flatten([
-            for route in [local.sncsc_route, local.exhibit_a_route] : [
-              for status in local.route_failure_status_codes :
-              [local.api_configs.admin.namespace, "RequestFailureCount", "Route", route, "StatusCode", status, { label = "${route} ${status}" }]
-            ]
-          ])
+          metrics = [
+            for pair in setproduct([local.sncsc_route, local.exhibit_a_route], local.route_failure_status_codes) :
+            [local.api_configs.admin.namespace, "RequestFailureCount", "Route", pair[0], "StatusCode", pair[1], { label = "<span>{pair[0]}</span>{pair[1]}" }]
+          ]
         }
       },
       {
