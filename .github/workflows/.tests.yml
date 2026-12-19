@@ -25,7 +25,7 @@ jobs:
       name: ${{ inputs.app }}
     services:
       postgres:
-        image: postgres
+        image: postgres@sha256:f8f9045d6c44914ba11f543c384de341695e210d2af440c6b82a409de20a80c6
         env:
           POSTGRES_PASSWORD: postgres
         options: >-
