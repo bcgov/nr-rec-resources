@@ -10,10 +10,10 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # https://github.com/bcgov/quickstart-openshift-helpers
+  # https://github.com/bcgov/actions-openshift
   schema-spy:
     name: SchemaSpy Documentation
-    uses: bcgov/quickstart-openshift-helpers/.github/workflows/.schema-spy.yml@v1.0.1
+    uses: bcgov/actions-openshift/.github/workflows/.schema-spy.yml@3005fc32a76ba3751ea3ab29e3fb731cafbeb40e # v1.0.0
     with:
       flyway_locations: migrations/rst
       schemaspy_schema: rst
