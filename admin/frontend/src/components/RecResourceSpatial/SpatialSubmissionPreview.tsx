@@ -183,6 +183,7 @@ export const SpatialSubmissionPreview = ({
                         >
                           <div className="ms-2">
                             <Checkbox
+                              data-testid={`select-feature-${featureSectionId.featureIndex}`}
                               isDisabled={isNewFeature}
                               isSelected={isSelected}
                               onChange={(value: boolean) =>
