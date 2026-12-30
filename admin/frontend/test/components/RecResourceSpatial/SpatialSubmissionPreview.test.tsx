@@ -18,6 +18,7 @@ describe('SpatialSubmissionPreview', () => {
   const mockSetSelectedFeatureIndex = vi.fn();
   const mockOnSectionIdChange = vi.fn();
   const mockOnCreateRequest = vi.fn();
+  const mockOnMultipleSectionActionChange = vi.fn();
 
   const mockFeatureCollection = {
     type: 'FeatureCollection',
@@ -89,6 +90,7 @@ describe('SpatialSubmissionPreview', () => {
     onCreateRequest: mockOnCreateRequest,
     existingSectionIds: [],
     onSectionActionChange: () => {},
+    onMultipleSectionActionChange: mockOnMultipleSectionActionChange,
     editMode: false,
   };
 
@@ -469,5 +471,163 @@ describe('SpatialSubmissionPreview', () => {
 
     fireEvent.change(select, { target: { value: 'RETIRE' } });
     expect(mockOnSectionActionChange).toHaveBeenCalledWith(1, 'RETIRE');
+  });
+
+  it('handles selecting and deselecting individual existing features via checkboxes', () => {
+    const setSelectedFeatureIndex = vi.fn();
+    const featureSectionIds: FeatureSectionId[] = [
+      { featureIndex: 1, sectionId: 'Section 1', editAction: 'AMEND' },
+      { featureIndex: 2, sectionId: 'Section 2', editAction: 'AMEND' },
+    ];
+    const props = {
+      ...defaultProps,
+      featureSectionIds,
+      existingSectionIds: ['Section 1', 'Section 2'],
+      selectedFeatureIndex: 0,
+      setSelectedFeatureIndex,
+    };
+
+    render(<SpatialSubmissionPreview {...props} />);
+
+    const checkbox1 =
+      screen
+        .getByTestId('select-feature-1')
+        .querySelector('input[type="checkbox"]') ??
+      screen.getByTestId('select-feature-1');
+    const checkbox2 =
+      screen
+        .getByTestId('select-feature-2')
+        .querySelector('input[type="checkbox"]') ??
+      screen.getByTestId('select-feature-2');
+
+    // Select first feature (currently selectedFeatureIndex === 0, so it toggles to null)
+    fireEvent.click(checkbox1);
+    expect(setSelectedFeatureIndex).toHaveBeenCalledWith(null);
+    if (!(checkbox1 as HTMLInputElement).checked) {
+      fireEvent.change(checkbox1, { target: { checked: true } });
+    }
+    expect(setSelectedFeatureIndex).toHaveBeenCalledWith(null);
+    expect(screen.getByText(/Section IDs?/i)).toBeDefined();
+
+    const input = screen.getByLabelText(
+      'Section ID / name',
+    ) as HTMLInputElement;
+    expect(input.value).toBe('Section 1');
+
+    // Select second feature (toggles selectedFeatureIndex to 1)
+    fireEvent.click(checkbox2);
+    expect(setSelectedFeatureIndex).toHaveBeenCalledWith(1);
+    expect(input.value).toBe('Section 2');
+  });
+
+  it('handles Select All checkbox to select and deselect all features', () => {
+    const featureSectionIds: FeatureSectionId[] = [
+      { featureIndex: 1, sectionId: 'Section 1', editAction: 'AMEND' },
+      { featureIndex: 2, sectionId: 'Section 2', editAction: 'RETIRE' },
+    ];
+    const props = {
+      ...defaultProps,
+      featureSectionIds,
+      existingSectionIds: ['Section 1', 'Section 2'],
+      selectedSectionFeature: null,
+    };
+
+    const { container } = render(<SpatialSubmissionPreview {...props} />);
+
+    const selectAllCheckbox = container.querySelector(
+      '#select-all',
+    ) as HTMLInputElement;
+
+    // Select all
+    fireEvent.click(selectAllCheckbox);
+    const input = screen.getByLabelText(
+      'Section ID / name',
+    ) as HTMLInputElement;
+    expect(input.value).toBe('Section 1, Section 2');
+    expect(screen.getByText('Section IDs')).toBeDefined();
+
+    // Deselect all
+    fireEvent.click(selectAllCheckbox);
+    expect(
+      container.querySelector('input[aria-label="Section ID / name"]'),
+    ).toBeNull();
+  });
+
+  it('calls onMultipleSectionActionChange when multiple features are selected and action changes', () => {
+    const onMultipleSectionActionChange = vi.fn();
+    const featureSectionIds: FeatureSectionId[] = [
+      { featureIndex: 1, sectionId: 'Section 1', editAction: 'AMEND' },
+      { featureIndex: 2, sectionId: 'Section 2', editAction: 'AMEND' },
+    ];
+    const props = {
+      ...defaultProps,
+      featureSectionIds,
+      existingSectionIds: ['Section 1', 'Section 2'],
+      onMultipleSectionActionChange,
+    };
+
+    const { container } = render(<SpatialSubmissionPreview {...props} />);
+
+    const selectAllCheckbox = container.querySelector(
+      '#select-all',
+    ) as HTMLInputElement;
+    fireEvent.click(selectAllCheckbox);
+
+    const select = screen.getByLabelText(
+      'Select action for the selected feature',
+    ) as HTMLSelectElement;
+    expect(select.value).toBe('');
+    expect(
+      screen.getByText('Select action for selected features'),
+    ).toBeDefined();
+
+    fireEvent.change(select, { target: { value: 'RETIRE' } });
+    expect(onMultipleSectionActionChange).toHaveBeenCalledWith(
+      new Set([0, 1]),
+      'RETIRE',
+    );
+  });
+
+  it('handles multiple selection when some features have null or empty sectionId', () => {
+    const featureSectionIds: FeatureSectionId[] = [
+      { featureIndex: 1, sectionId: 'Section 1', editAction: 'AMEND' },
+      { featureIndex: 2, sectionId: null, editAction: 'AMEND' },
+    ];
+    const props = {
+      ...defaultProps,
+      featureSectionIds,
+      existingSectionIds: ['Section 1'],
+    };
+
+    const { container } = render(<SpatialSubmissionPreview {...props} />);
+
+    const selectAllCheckbox = container.querySelector(
+      '#select-all',
+    ) as HTMLInputElement;
+    fireEvent.click(selectAllCheckbox);
+
+    const input = screen.getByLabelText(
+      'Section ID / name',
+    ) as HTMLInputElement;
+    expect(input.value).toBe('Section 1');
+  });
+
+  it('handles single selection with null editAction and existing sectionId', () => {
+    const featureSectionIds: FeatureSectionId[] = [
+      { featureIndex: 1, sectionId: 'Existing', editAction: null },
+    ];
+    const props = {
+      ...defaultProps,
+      featureSectionIds,
+      selectedSectionFeature: featureSectionIds[0],
+      existingSectionIds: ['Existing'],
+    };
+
+    render(<SpatialSubmissionPreview {...props} />);
+
+    const select = screen.getByLabelText(
+      'Select action for the selected feature',
+    ) as HTMLSelectElement;
+    expect(select.value).toBe('AMEND'); // defaults to first option when value is ''
   });
 });

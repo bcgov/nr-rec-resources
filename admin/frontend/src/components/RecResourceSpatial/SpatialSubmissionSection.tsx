@@ -205,6 +205,19 @@ export const SpatialSubmissionSection = ({
       }
       return featureSection;
     });
+    setFeatureSectionIds(nextFeatureSectionIds);
+  };
+
+  const handleMultipleSectionActionChange = (
+    selectedIndexes: Set<number>,
+    nextAction: 'NEW' | 'AMEND' | 'RETIRE',
+  ) => {
+    const nextFeatureSectionIds = [...featureSectionIds];
+    selectedIndexes.forEach((index) => {
+      if (index >= 0 && index < featureSectionIds.length) {
+        featureSectionIds[index].editAction = nextAction;
+      }
+    });
 
     setFeatureSectionIds(nextFeatureSectionIds);
   };
@@ -670,6 +683,7 @@ export const SpatialSubmissionSection = ({
               requestCreated={requestCreated}
               onCreateRequest={handleCreateRequest}
               onSectionActionChange={handleSectionActionChange}
+              onMultipleSectionActionChange={handleMultipleSectionActionChange}
             />
           </Col>
         </Row>
